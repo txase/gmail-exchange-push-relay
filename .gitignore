@@ -1,0 +1,24 @@
+node_modules/
+.wrangler/
+.lab-*/
+.dev.vars*
+.env*
+dist/
+*access.json
+*access.txt
+
+# Device setup, local runs and operator-only deployment material
+.lab-*.jsonc
+wrangler.*.jsonc
+*.pem
+*.key
+*.p12
+*.log
+*.zip
+*.bundle
+*.tar.gz
+*unread*.json
+*credentials*.json
+client_secret*.json
+.DS_Store
+coverage/

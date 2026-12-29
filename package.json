@@ -1,0 +1,35 @@
+{
+  "name": "mail-relay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "format:check": "prettier --check 'src/*.ts' 'scripts/*.mjs' 'test/*.{ts,mjs}'",
+    "test": "npm run check && node test/deployment.mjs && node test/credentials.mjs && bash test/google-setup.sh && node test/native-google.mjs && node test/local.mjs",
+    "dev": "node scripts/initialize.mjs --local && wrangler dev --local --port 8787",
+    "configure": "node scripts/configure.mjs",
+    "approve": "node scripts/approve.mjs",
+    "init:keys": "node scripts/initialize.mjs",
+    "deploy:first": "wrangler deploy --config wrangler.deploy.jsonc --secrets-file .wrangler/production.json",
+    "deploy": "wrangler deploy --config wrangler.deploy.jsonc"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@types/node": "24.19.5",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261217.1",
+    "playwright-core": "1.56.1",
+    "prettier": "3.6.2",
+    "typescript": "5.9.3",
+    "wrangler": "4.177.0"
+  },
+  "dependencies": {
+    "@simplewebauthn/server": "14.2.1",
+    "jose": "6.3.1"
+  },
+  "description": "Self-hosted Gmail push and sync for Apple Mail through Exchange ActiveSync on Cloudflare Workers."
+}

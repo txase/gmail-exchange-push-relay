@@ -1,0 +1,17 @@
+# Privacy and account access
+
+The operator controls infrastructure that can process email content and OAuth credentials. Deploy this for an account you control. Do not give strangers access to your relay or enter Google credentials into a third-party copy.
+
+## Authentication and operations
+
+- The single owner uses a discoverable WebAuthn passkey with user verification, a pinned relying party and a 15-minute Secure, HttpOnly, SameSite=Lax session. Sign out on shared devices. Maintain a recoverable copy of the approved passkey with your passkey provider. There is no password reset or second-owner path.
+- Manual Exchange uses HTTP Basic over TLS. Each new password is generated with a cryptographic random source, excluding lookalikes. A keyed username check filters invalid pairs at the edge. The device registry requires a separate, full HMAC-SHA256 verifier and reserves issued usernames to prevent reuse. The short username is public. Long logins from the earlier pilot are verified with the original format. A matching Exchange DeviceID is also required after first setup. DeviceID is supplied by the client and is not hardware attestation. Protect the password and clear any clipboard copy.
+- The OAuth callback checks session-bound, one-time state and PKCE. Stored client secrets and refresh grants use AES-256-GCM with separate associated data for the configuration and each mailbox. Pub/Sub requires Google's signed OIDC identity, audience, issuer, expiration, verified email, configured project, subscription and a linked mailbox.
+
+## Storage and revocation
+
+The relay retains Gmail IDs, sync progress, account addresses, encrypted grants and folder metadata, search result IDs, short activity logs and any saved unread recovery list. Message bodies and attachments pass through Worker memory. The demo mailbox separately stores its test messages. Keep observability off for requests that may include tokens, addresses and message content.
+
+Use **Revoke** for a lost phone login. Use **Disconnect** to remove a mailbox from the relay and review access in your Google account. To report an issue, omit access tokens, login details, message content, exported unread IDs and private logs.
+
+Keep the enrollment secret and the Worker keys in a private backup. Replacing the vault key breaks access to stored grants. Replacing the device key invalidates phone credentials. Never commit `.wrangler/`, deployment configuration, credential exports or Google client files.
