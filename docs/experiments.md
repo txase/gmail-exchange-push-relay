@@ -1,6 +1,6 @@
 # Synthetic mailbox experiments
 
-Expand **Optional tests** at the bottom of the dashboard. Under **Mail app access**, select **Test inbox** and create a separate device login. Use this demo login for these optional tests. The test mailbox stores generated messages on your own Worker. A real Gmail account is unnecessary.
+Expand **Optional tests** at the bottom of the dashboard. In the device form above, select **Test inbox** and create a separate device login. Use this demo login for these optional tests. The test mailbox stores generated messages on your own Worker. A real Gmail account is unnecessary.
 
 ## Scroll test for Apple Mail
 

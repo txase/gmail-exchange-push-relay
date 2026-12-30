@@ -8,19 +8,18 @@
 
 ## Quick start
 
-Use a computer with [Node.js 24 and npm](https://nodejs.org/), a passkey-capable browser, a Cloudflare account and a Google account that can create Cloud projects. Download and unzip the source or clone this repository. In the project directory, run
+Use a computer with [Node.js 24 and npm](https://nodejs.org/), a passkey-capable browser, a Cloudflare account and a Google account that can create Cloud projects.
 
-```sh
-npm ci
-npm run setup
-```
+1. **Deploy to Cloudflare.** Download or clone this repository and run the command below in the project directory. Sign in to Cloudflare, select your account and press Enter for the free `workers.dev` address. Confirm the account and URL. Back up the three files the installer lists.
 
-1. **Deploy.** Sign in to Cloudflare if prompted, select your account and press Enter for `workers.dev`. Review the account and full URL before confirming. The installer checks for an existing Worker, generates private keys, builds and deploys.
-2. **Pair.** Open the printed URL, select **Create passkey** and enter your public pairing ID in the terminal. In the browser, choose **Check approval** and sign in. Back up the three files listed by setup privately.
-3. **Connect Gmail.** Open **Gmail → Set up a dedicated Google Cloud project**. Choose **Personal** for just the creator's Google account or **External** if you may add more. Follow the [Google setup steps](docs/google-and-iphone.md) to create a web client and run the generated Cloud Shell script. Check **Authenticated Pub/Sub setup completed** after the script confirms push, save, then select **Connect Gmail**.
-4. **Add Exchange.** Under **Mail app access**, select the Gmail address, create an app password and use the displayed server and login in your mail app. On iPhone choose **Microsoft Exchange → Configure Manually**. Open the Inbox and enable **Alerts** for that specific account.
+   ```sh
+   npm ci && npm run setup
+   ```
 
-To verify push, lock the phone and have a new message arrive. Refresh the dashboard and check for **Google push**, **Ping** and **Inbox** delivery. [Troubleshoot delivery](docs/mail.md#checking-delivery) if an alert is missing. Without Pub/Sub the relay polls every 15 minutes.
+2. **Open the private dashboard link.** It can claim the new relay for 30 minutes. Keep it private. Create a passkey and sign in. You can close the terminal.
+3. **Follow the dashboard.** It walks you through Google Cloud Shell, Google Auth Platform, Gmail consent and manual Exchange setup. It checks the Google push route, your web client file, Gmail access, Inbox sync and whether your app is listening. Start with a test mailbox.
+
+Only the phone can confirm an alert appeared. On iPhone enable **Alerts** for the specific account, lock the phone and have a new message arrive. [Setup help](docs/google-and-iphone.md) · [Troubleshoot delivery](docs/mail.md#checking-delivery)
 
 Already running Mail Relay? Follow the [update guide](docs/deployment.md#update-an-existing-installation). Keep the original keys, account and hostname.
 

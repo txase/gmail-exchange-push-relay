@@ -19,14 +19,15 @@ Cloudflare [supports personal projects on workers.dev](https://developers.cloudf
 2. In a terminal at the repository root, run `npm ci` and then `npm run setup`. Sign in through Wrangler's browser flow. If you have multiple accounts, select the number for the intended account.
 3. Choose the hostname. Verify the account ID and complete URL and enter `y` to deploy. Setup uses your Wrangler login for read-only account and availability checks. It stops if the name is taken or the lookup fails. It generates keys, runs a Wrangler dry run, checks the name again and deploys with the keys as Worker secrets.
 4. Keep a private backup of `wrangler.deploy.jsonc`, `.wrangler/enroll` and `.wrangler/production.json`. The latter two contain secrets. Never share the installation directory or commit these files.
-5. Open the printed HTTPS URL, choose **Create passkey** and enter the public 20-character pairing ID from your own device in the terminal. Select **Check approval** and sign in with your passkey. Enrollment closes after the first approval. Keep a recoverable passkey. There is no password reset.
-6. [Connect Gmail and your mail app](google-and-iphone.md). The synthetic inbox is optional.
+5. Open the private HTTPS link from the installer within 30 minutes. Anyone with that link can claim this new relay while it is valid. Keep the link and terminal output private. Choose **Create passkey**, then **Sign in with passkey**. Enrollment closes with the first approval. Store the passkey somewhere recoverable. There is no password reset.
+6. Continue in the dashboard. It checks Google and Exchange setup as you go. [Detailed steps](google-and-iphone.md) cover Google's console and iPhone settings. For later visits use the plain relay URL.
 
 ## Interrupted setup
 
 - **Before deployment** — Rerun `npm run setup` with the same destination. It reuses matching local keys if the Worker is still absent. If key files are incomplete, restore the matching backup.
 - **Worker already exists** — Check the account, Worker, deployment and domain in Workers & Pages. If setup completed the upload and HTTPS is ready, continue pairing. If only the domain failed, verify the deployment is yours, resolve the conflict and follow the update procedure with the original files. Never initialize new keys over an existing relay.
-- **Pairing later** — Wait for HTTPS to work, create your passkey and run `npm run approve -- PAIRING_ID` in the original checkout within 30 minutes. Use the ID from your own screen.
+- **Lost or expired setup link** — Open the plain URL and create your passkey. If you already see a pairing ID, keep that page open. Run `npm run approve -- PAIRING_ID` in the original checkout within 30 minutes of passkey creation. Use only the public ID shown on your own screen. Choose **Check approval**, then sign in.
+- **Interrupted Google setup** — Sign in again at the same URL. The dashboard remembers the pending project and whether its test arrived. It may ask you to import the web client file again. After creating a project in Google, use its ID with **Resume setup**.
 - **Sign-in or permissions** — Check `npx wrangler whoami` and use `npx wrangler login` if needed. Allow Workers and Durable Object deployment and, for a custom domain, access to its zone. No billing changes are required by the installer.
 
 ## Update an existing installation

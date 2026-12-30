@@ -25,23 +25,27 @@ The relay queries Gmail for a bounded list of IDs within the phone's age filter 
 
 ## Checking delivery
 
-To share diagnostics, refresh the dashboard and expand **Recent activity** under the correct Gmail address. Tap **Copy recent activity**. The report includes up to 50 retained events for that mailbox, newest first, with local timestamps, action names and outcomes. The report omits account names, device identifiers, subjects and message content. If your browser blocks clipboard access, choose **Copy** on the selected text. Each new event can displace the oldest one. Copying does not trigger a mail sync.
+**Mailboxes** shows one card per Gmail address. **Mail settings** contains read status, folders, sending and older unread messages. **Activity & diagnostics** holds paging, search, delivery, event logs and **Sync now**. **Backup & disconnect** holds the unread list and account removal. During first setup, open **Mailbox settings and troubleshooting** to reach these controls.
+
+Choose **Check push** beside a device to check that particular login. Leave the dashboard open while testing. It checks existing relay state and stops after success, dismissal or sign-out. It never sends a test email.
+
+To share diagnostics, refresh the dashboard and expand **Activity & diagnostics → Recent activity** under the correct Gmail address. Tap **Copy recent activity**. The report includes up to 50 retained events for that mailbox, newest first, with local timestamps, action names and outcomes. The report omits account names, device identifiers, subjects and message content. If your browser blocks clipboard access, choose **Copy** on the selected text. Each new event can displace the oldest one. Copying does not trigger a mail sync.
 
 During the folder trial, each Sync entry identifies the folder and reports additions, updates, removals and fetches separately. A response with multiple folders shows up to three, prioritizing errors and removals. **Gmail checked** means the relay checked folder membership during that request. **Cached** means it used a recent snapshot. A Google push entry summarizes the shared Inbox snapshot, which can stay unchanged when a label changes.
 
 For new activity involving a custom label, tap **Show label names** to see current folder paths alongside the short codes. This looks up the saved hierarchy for that Gmail account after sign-in. Copied reports and the manual copy field keep the codes and omit the paths. Earlier entries marked **Other folder** cannot be identified retroactively.
 
-Use the refresh arrow at the top of the **dashboard**. The status is a snapshot. Keeping this page open does not poll the relay. The test inbox, test push status and test activity are separate from Gmail.
+Use the refresh arrow at the top of the **dashboard**. The status is a snapshot. Only the active setup or device checks refresh automatically, while the tab is visible. The test inbox, test push status and test activity are separate from Gmail.
 
-- **Watch active** means Gmail accepted the watch. **Google push** shows the most recent verified notification that triggered a successful Inbox check since this feature was deployed. Google can send notifications when a watch starts or renews, even with no new mail.
-- **Apple Mail push** shows **Listening** while at least one connection is waiting for Inbox changes. **No open Ping** can appear briefly during sync, reconnects or a network change. **Paired** only means a login has been bound to a device.
+- **Watch active** means Gmail accepted the watch. **Last Gmail push** shows the most recent verified notification that triggered a successful Inbox check since this feature was deployed. Google can send notifications when a watch starts or renews, even with no new mail.
+- **Mail app** shows **Listening** while at least one connection is waiting for Inbox changes. **Not listening** can appear briefly during sync, reconnects or a network change. **Paired** only means a login has been bound to a device.
 - For a background delivery test, leave Mail running in the background, lock the phone and have someone send a fresh message from a different address. Wait without opening Mail or using **Sync now**. Afterward, refresh the dashboard and check for a Google push with changes, a Ping reporting changes and a Sync returning changes. A fetch can follow automatically. Only the phone can confirm an alert appeared.
 - If the Inbox is stale, pull down in the Exchange Inbox. The relay refreshes Gmail's ID list on change requests when the last check is at least 10 seconds old. **Sync now** forces a Gmail check. It cannot force iOS to display a message.
-- If Mail still shows an empty Inbox while the relay lists recent messages, **Mail app access** → **Reload Inbox** requests one new Inbox sync for the chosen paired login. Apple Mail may discard changes stored only on the phone. The operation does not change Gmail, other logins or passwords. Skip this step when Mail is working.
+- If Mail still shows an empty Inbox while the relay lists recent messages, **Devices** → **Reload Inbox** requests one new Inbox sync for the chosen paired login. Apple Mail may discard changes stored only on the phone. The operation does not change Gmail, other logins or passwords. Skip this step when Mail is working.
 
 ### Investigate a missing iPhone alert
 
-During the folder trial, refresh the dashboard and expand **Inbox delivery** under the affected Gmail account. Use **Copy delivery history** before opening either mail app. The panel shows up to 96 events from the past day, newest first, separately from the last 50 requests in Recent activity.
+During the folder trial, refresh the dashboard and expand **Activity & diagnostics → Inbox delivery** under the affected Gmail account. Use **Copy delivery history** before opening either mail app. The panel shows up to 96 events from the past day, newest first, separately from the last 50 requests in Recent activity.
 
 - **Google push** shows how many IDs were new to the bounded Inbox snapshot and how many of those were unread. An archived message or a label change can trigger a push with zero additions. Moving older mail back to the Inbox can also count as an addition.
 - **Ping** records a signal for the paired phone's Inbox. A reconnect can collect a pending change. A signal alone cannot show that the phone received it.
@@ -106,9 +110,9 @@ Compare the affected message with Gmail in a browser first. Mail can show a tent
 
 If the preview stays at **waiting for Mail to sync the Inbox** or shows the wrong Inbox, leave the preview on and keep moves disabled. Make sure there are no unsent messages or pending local edits. A rebuild can discard changes that exist only on the phone.
 
-1. In **Mail app access**, choose **Reload Inbox** once for the affected Gmail login. This updates an older preview to use the original Inbox identifier. The request keeps the other folder views, permissions and saved unread list intact. It makes no changes to Gmail.
+1. In **Devices**, choose **Reload Inbox** once for the affected Gmail login. This updates an older preview to use the original Inbox identifier. The request keeps the other folder views, permissions and saved unread list intact. It makes no changes to Gmail.
 2. Open this Exchange account's **Inbox** and pull down once. Let it finish. Compare recent subjects with Gmail without opening unread messages. Check Archive separately, then return to Inbox.
-3. Refresh the dashboard. **Folders and sending** should show an Inbox message count. Once Mail is idle, check **Apple Mail push** for **Listening**. If the Inbox is still wrong, copy fresh **Recent activity** before attempting any mail actions. The new log distinguishes Inbox, Archive, other folders and requests to refresh the folder list.
+3. Refresh the dashboard. **Folders and sending** should show an Inbox message count. Once Mail is idle, check **Mail app** for **Listening**. If the Inbox is still wrong, copy fresh **Recent activity** before attempting any mail actions. The new log distinguishes Inbox, Archive, other folders and requests to refresh the folder list.
 
 ### When a removed label still shows a message
 
