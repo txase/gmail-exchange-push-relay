@@ -1637,6 +1637,22 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
                 : 'Automatic for eligible new drafts'),
         ].join(' · ')
       }
+      function searchSummary(f, at) {
+        if (!f) return ''
+        return [
+          'Search quota · ' + at(f.when) + ' · ~' + f.units + ' Gmail units · ' + f.pages +
+            ' pages · ' + f.returned + ' returned of ' + f.total + (f.capped ? ' (capped)' : '') +
+            ' · ' + f.older + ' older than 30 days',
+          'Results · ' + f.synced + ' already synced · ' + f.previews + ' previews · ' + f.reused +
+            ' cached · ' + f.threads + ' thread reads',
+          'Fetches · ' + f.fetched + ' messages · ' + f.repeat + ' repeated · ' + f.existing +
+            ' already synced · ' + f.schema + ' with schema · ' + f.headers + ' headers only · ' +
+            f.mime + ' MIME · ' + f.text + ' other · ' + f.limited + ' with size limit · ' + f.files + ' files',
+          'Gmail reads · ' + f.metadata + ' metadata · ' + f.full + ' full · ' + f.raw + ' raw · ' +
+            f.hits + ' cached headers · ' + f.failed + ' errors' + (f.reason ? ' · ' + f.reason : '') +
+            ' · ' + f.blocked + ' deferred' + (f.retryAt ? ' · Retry after ' + at(f.retryAt) : ''),
+        ].join('\n')
+      }
       function findEstimate(f) {
         return (
           '~' + f.units + ' Gmail units so far · ' + f.baseline + ' without reuse or grouping · ' +
@@ -2306,7 +2322,13 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
                 : 'Inbox paging · Waiting for Apple Mail to sync the date range'
               counts.append(summary)
               const lastFind = h.events.find((e) => e.action === 'Find')
-              if (lastFind?.find) {
+              const search = searchSummary(h.search, at)
+              if (search) {
+                const summary = document.createElement('div')
+                summary.style.whiteSpace = 'pre-line'
+                summary.textContent = search
+                counts.append(summary)
+              } else if (lastFind?.find) {
                 const quota = document.createElement('div')
                 quota.textContent = 'Search quota · ' + at(lastFind.time) + ' · ' + findEstimate(lastFind.find)
                 counts.append(quota)
@@ -2344,7 +2366,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
                     : 'Choose this address under Mail app access to set up your phone.'
               renderActivity(
                 h.events.map((e) => e.find ? { ...e, note: e.note + ' · ' + findEstimate(e.find) } : e),
-                [sendSummary(h.pilot), draftSummary(h.pilot)].filter(Boolean).join('\n'),
+                [search, sendSummary(h.pilot), draftSummary(h.pilot)].filter(Boolean).join('\n'),
               )
               if (h.delivery) {
                 renderDelivery(h.delivery)

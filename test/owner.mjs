@@ -264,6 +264,33 @@ export async function authorize(origin, enroll) {
           last: now,
           count: 12,
           unread: 2,
+          search: {
+            when: now,
+            units: 111,
+            pages: 1,
+            returned: 4,
+            total: 4,
+            older: 2,
+            synced: 1,
+            previews: 4,
+            reused: 1,
+            threads: 1,
+            fetched: 1,
+            repeat: 0,
+            existing: 0,
+            schema: 0,
+            headers: 0,
+            mime: 1,
+            text: 0,
+            limited: 0,
+            files: 0,
+            metadata: 0,
+            full: 0,
+            raw: 1,
+            hits: 0,
+            failed: 0,
+            blocked: 0,
+          },
           unreadTotal: 30,
           backup: { capturedAt: new Date(now).toISOString(), count: 30 },
           notified: now,
@@ -319,7 +346,7 @@ export async function authorize(origin, enroll) {
     assert.match(await page.textContent('#accounts'), /Watch active/)
     assert.match(await page.textContent('#accounts'), /2 unread out of 12 synced/)
     assert.match(await page.textContent('#accounts'), /30 unread in Gmail Inbox/)
-    assert.match(await page.textContent('#accounts .counts'), /Search quota · .*~51 Gmail units/)
+    assert.match(await page.textContent('#accounts .counts'), /Search quota · .*~111 Gmail units/)
     await page.getByText('Include older unread', { exact: true }).waitFor()
     await page.getByText('Enable two-way sync', { exact: true }).waitFor()
     assert.match(
@@ -366,6 +393,12 @@ export async function authorize(origin, enroll) {
     await page.waitForFunction(() => window.copied.startsWith('Mail Relay · Recent activity'))
     const report = await page.evaluate(() => window.copied)
     const lines = report.split('\n')
+    const search = lines.splice(1, 4).join('\n')
+    assert.match(search, /~111 Gmail units/)
+    assert.match(search, /1 already synced/)
+    assert.match(search, /1 MIME/)
+    assert.match(search, /0 full · 1 raw/)
+    assert.doesNotMatch(search, /undefined/)
     assert.equal(lines.length, 51)
     assert(!report.includes(privateLabel))
     assert(report.includes('Label #ABCDEF12 · Gmail checked · 1 removed'))
