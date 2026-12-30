@@ -222,6 +222,21 @@ In eight paired tests on Cloudflare, the relay read the same metadata using five
 
 The first-position difference was about 50 ms per eligible page. At four such pages that would save about 0.2 seconds. These are server measurements on one mailbox, excluding phone latency. Each inner request still consumes Gmail quota. The small observed gain did not justify a separate multipart parser, per-part error handling and retry policy.
 
+### Search timing on an iPhone and in a replay
+
+On one iPhone, a broad Inbox search took about 10 seconds before the change and 6–7 seconds afterward. These were estimates from watching Mail display results. The timing can vary with Gmail latency, the mix of conversations and how much mail the phone already has.
+
+A separate local replay started with an empty preview cache and 150 synthetic matches. It requested successive 101-item ranges, simulated a 150 ms delay per Gmail call and compared each encoded ActiveSync result. All 150 results were byte-for-byte identical and arrived in the same order.
+
+| Replay measurement | 12 per page, four concurrent reads | 12 then 24 per page, five concurrent reads |
+| --- | ---: | ---: |
+| Pages with results | 13 | 7 |
+| Time to first page | 1.08 s | 0.76 s |
+| Time through last page | 6.87 s | 4.73 s |
+| Estimated Gmail units for Find | 2,378 | 2,375 |
+
+The replay measured the combined effect of larger continuation pages, concurrent attachment checks and shared scheduling of thread and message reads. It excluded phone network time and later message downloads.
+
 ### Checking search quota
 
 Refresh the dashboard and look for **Search quota** below **Inbox paging**. **Copy search report** copies the quota summary and timing history after a supported Find request. **Copy recent activity** also includes them after the 50 activity entries rotate. It omits queries, addresses, message IDs and content. The main count includes attempted reads for Find and related fetches, even if a request fails. A regular fetch of a previously synced result during the five-minute window can also be attributed to that search. The relay cannot tell which downloads Mail started automatically.
