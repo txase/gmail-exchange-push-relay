@@ -264,6 +264,22 @@ export async function authorize(origin, enroll) {
           last: now,
           count: 12,
           unread: 2,
+          timings: [0, 1].map((i) => ({
+            received: now + i * 100,
+            queued: now + 20 + i * 100,
+            started: now + 20 + i * 700,
+            first: now + 720 + i * 700,
+            last: now + 1500 + i * 700,
+            pages: 2,
+            sameId: false,
+            sameTerms: true,
+            sameFolder: true,
+            maxWait: i * 600,
+            errors: 0,
+            units: 51,
+            priorUnits: i * 51,
+            marker: 'private-marker',
+          })),
           search: {
             when: now,
             units: 111,
@@ -373,9 +389,19 @@ export async function authorize(origin, enroll) {
     assert.match(result.suggestedFilename(), /^unread-inbox-.*\.json$/)
     const { readFile } = await import('node:fs/promises')
     assert.deepEqual(JSON.parse(await readFile(await result.path(), 'utf8')).messageIds, ['test-id'])
-    await page.click('#accounts summary')
+    const timing = page.locator('#accounts .find-timing')
+    await timing.locator('summary').click()
+    assert.match(await timing.innerText(), /Queued 600 ms/)
+    assert.match(await timing.innerText(), /Terms same · Folder same · Search ID changed/)
+    await page.getByRole('button', { name: 'Copy search report' }).click()
+    await page.waitForFunction(() => window.copied.startsWith('Search quota'))
+    const searchOnly = await page.evaluate(() => window.copied)
+    assert.match(searchOnly, /Search timing · Oldest first/)
+    assert.match(searchOnly, /~51 units already in use/)
+    assert.doesNotMatch(searchOnly, /private-marker|undefined|Recent activity|Sync ·|Draft sync|Sending ·/)
+    await page.locator('#accounts details:not(.delivery):not(.find-timing) > summary').first().click()
     await page.locator('#accounts').getByText('2 changes returned', { exact: false }).waitFor()
-    const activity = page.locator('#accounts details:not(.delivery)')
+    const activity = page.locator('#accounts details:not(.delivery):not(.find-timing)')
     const privateLabel = 'Household/<img src=x>/Receipts'
     let namesRequested
     await page.route('**/owner/label-names', (route) => {
@@ -393,7 +419,8 @@ export async function authorize(origin, enroll) {
     await page.waitForFunction(() => window.copied.startsWith('Mail Relay · Recent activity'))
     const report = await page.evaluate(() => window.copied)
     const lines = report.split('\n')
-    const search = lines.splice(1, 4).join('\n')
+    const search = lines.splice(1, 7).join('\n')
+    assert.equal(search, searchOnly)
     assert.match(search, /~111 Gmail units/)
     assert.match(search, /1 already synced/)
     assert.match(search, /1 MIME/)

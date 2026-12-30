@@ -1653,6 +1653,39 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
             ' · ' + f.blocked + ' deferred' + (f.retryAt ? ' · Retry after ' + at(f.retryAt) : ''),
         ].join('\n')
       }
+      async function copyReport(title, report, manual) {
+        if (!report) return
+        // Keep the clipboard write in the tap handler for iOS Safari.
+        try {
+          await navigator.clipboard.writeText(report)
+          manual.hidden = true
+          toast(title + ' copied.')
+        } catch {
+          manual.value = report
+          manual.hidden = false
+          manual.focus()
+          manual.select()
+          toast('Choose Copy to copy the selected report.')
+        }
+      }
+      function timingLines(rows) {
+        const stamp = (time) => clock(time) + '.' + String(new Date(time).getMilliseconds()).padStart(3, '0')
+        const compare = (same) => same ? 'same' : 'changed'
+        return rows.map((r, i) => [
+          '#' + (i + 1) + ' · ' + new Date(r.received).toLocaleDateString() + ' · Received ' + stamp(r.received),
+          'Entered queue ' + stamp(r.queued),
+          'Started ' + stamp(r.started),
+          'Queued ' + Math.max(0, r.started - r.queued) + ' ms',
+          'Max queue ' + r.maxWait + ' ms',
+          r.pages ? 'First page in ' + (r.first - r.started) + ' ms' : 'No page returned',
+          r.pages + (r.pages === 1 ? ' page' : ' pages') + ' · Last Find reply ' + stamp(r.last),
+          r.errors ? r.errors + ' failed' : '',
+          i ? 'Terms ' + compare(r.sameTerms) + ' · Folder ' + compare(r.sameFolder) +
+            ' · Search ID ' + compare(r.sameId) : '',
+          r.cached ? 'Reused result list' : '',
+          '~' + r.priorUnits + ' units already in use · ~' + r.units + ' for Find',
+        ].filter(Boolean).join(' · '))
+      }
       function findEstimate(f) {
         return (
           '~' + f.units + ' Gmail units so far · ' + f.baseline + ' without reuse or grouping · ' +
@@ -1707,21 +1740,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
           list.before(help)
         }
         let report = ''
-        copy.onclick = async () => {
-          if (!report) return
-          // Keep the clipboard write in the tap handler for iOS Safari.
-          try {
-            await navigator.clipboard.writeText(report)
-            manual.hidden = true
-            toast(title + ' copied.')
-          } catch {
-            manual.value = report
-            manual.hidden = false
-            manual.focus()
-            manual.select()
-            toast('Choose Copy to copy the selected activity.')
-          }
-        }
+        copy.onclick = () => copyReport(title, report, manual)
         return (events, drafts) => {
           rows = events
           names = undefined
@@ -2323,11 +2342,34 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
               counts.append(summary)
               const lastFind = h.events.find((e) => e.action === 'Find')
               const search = searchSummary(h.search, at)
+              const lines = timingLines(h.timings || [])
+              const timings = lines.length ? ['Search timing · Oldest first', ...lines].join('\n') : ''
               if (search) {
                 const summary = document.createElement('div')
                 summary.style.whiteSpace = 'pre-line'
                 summary.textContent = search
                 counts.append(summary)
+                if (timings) {
+                  const panel = document.createElement('details')
+                  panel.className = 'find-timing'
+                  panel.dataset.box = a.id + ':timing'
+                  panel.open = expanded.has(panel.dataset.box)
+                  panel.innerHTML = '<summary>Search timing</summary><div>Oldest first. Each row starts with a first-page request and compares it with the previous row.</div>'
+                  for (const line of lines) {
+                    const item = document.createElement('p')
+                    item.textContent = line
+                    panel.append(item)
+                  }
+                  const copy = document.createElement('button')
+                  copy.type = 'button'
+                  copy.textContent = 'Copy search report'
+                  const manual = document.createElement('textarea')
+                  manual.setAttribute('aria-label', 'Search report for manual copy')
+                  manual.readOnly = manual.hidden = true
+                  manual.rows = 5
+                  copy.onclick = () => copyReport('Search report', [search, timings].join('\n'), manual)
+                  counts.append(panel, copy, manual)
+                }
               } else if (lastFind?.find) {
                 const quota = document.createElement('div')
                 quota.textContent = 'Search quota · ' + at(lastFind.time) + ' · ' + findEstimate(lastFind.find)
@@ -2366,7 +2408,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
                     : 'Choose this address under Mail app access to set up your phone.'
               renderActivity(
                 h.events.map((e) => e.find ? { ...e, note: e.note + ' · ' + findEstimate(e.find) } : e),
-                [search, sendSummary(h.pilot), draftSummary(h.pilot)].filter(Boolean).join('\n'),
+                [search, timings, sendSummary(h.pilot), draftSummary(h.pilot)].filter(Boolean).join('\n'),
               )
               if (h.delivery) {
                 renderDelivery(h.delivery)
