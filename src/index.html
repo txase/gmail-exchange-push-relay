@@ -923,12 +923,20 @@
           </g>
           <path stroke="#897dfa" d="M24 21h9m-4-4v8m166 67h9m-4-4v8M298 27h9m-4-4v8" />
         </svg>
-        <h1>Mail Relay</h1>
+        <h1 id="login-title">Sign in to your relay</h1>
         <p id="intro">Use your passkey to manage Gmail push and device access.</p>
+        <p id="setup-warning" role="alert" class="hint" hidden>
+          This setup link expired or is invalid. Open the original link or use manual approval below.
+        </p>
         <div id="pending" hidden>
           <label>Public pairing ID</label><strong id="code"></strong>
-          <p>Enter this ID in the setup terminal within 30 minutes, then check approval and sign in.</p>
+          <p>
+            If you used an expired link or opened the public address, approve this ID within 30 minutes. In
+            the original installation directory, run<br /><code id="manual-pair"></code><br />Then check
+            approval here.
+          </p>
         </div>
+        <button id="retry-login" hidden>Try again</button>
         <button type="button" id="unlock" disabled class="solid">Preparing sign-in…</button>
         <p class="small">Private console · 15-minute session</p>
       </div>
@@ -1374,6 +1382,11 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
       const $ = (id) => document.getElementById(id)
       sessionStorage.removeItem('relay')
       let timer, expiry, challenge
+      let invitation = /^#setup=([\w-]{43})$/.exec(location.hash)?.[1]
+      if (location.hash.startsWith('#setup=')) history.replaceState(null, '', '/')
+      window.addEventListener('hashchange', () => {
+        if (location.hash.startsWith('#setup=')) location.reload()
+      })
       const clock = (t) =>
         new Date(t).toLocaleTimeString([], {
           hour: '2-digit',
@@ -1426,7 +1439,12 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
       async function owner(path, data = {}) {
         const r = await fetch('/owner/' + path, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...((path === 'begin' || (path === 'finish' && challenge?.join)) && invitation
+              ? { 'X-Relay-Setup': invitation }
+              : {}),
+          },
           body: JSON.stringify(data),
           cache: 'no-store',
           redirect: 'error',
@@ -1438,17 +1456,30 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
       }
       async function prepare() {
         challenge = await owner('begin')
+        $('setup-warning').hidden = !challenge.join || !invitation || challenge.autoApprove
+        if (!challenge.autoApprove) invitation = undefined
+        if (invitation) sessionStorage.removeItem('pair')
         const pending = sessionStorage.getItem('pair')
         if (!challenge.join) sessionStorage.removeItem('pair')
         $('pending').hidden = !challenge.join || !pending
-        $('code').textContent = pending || ''
+        $('code').textContent = challenge.join ? pending || '' : ''
+        $('manual-pair').textContent = pending && challenge.join ? 'npm run approve -- ' + pending : ''
+        $('login-title').textContent = challenge.join
+          ? pending
+            ? 'Approve your passkey'
+            : 'Secure your relay'
+          : 'Sign in to your relay'
         $('unlock').textContent = challenge.join
           ? pending
             ? 'Check approval'
             : 'Create passkey'
           : 'Sign in with passkey'
         $('intro').textContent = challenge.join
-          ? 'Only an approved passkey can manage this relay.'
+          ? invitation
+            ? 'Create a passkey on this device. Then sign in to connect Gmail and set up push.'
+            : pending
+              ? 'Only approve a pairing ID from your own device.'
+              : 'Open the private setup link printed by the installer for automatic approval. You can also create a passkey here and approve it in the terminal.'
           : 'Use your passkey to manage Gmail push and device access.'
         $('unlock').disabled = false
       }
@@ -1464,10 +1495,18 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
                 publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options),
               })
           const r = await owner('finish', c.toJSON())
+          invitation = undefined
+          if (r.approved) {
+            sessionStorage.removeItem('pair')
+            await prepare()
+            toast('Passkey created. Sign in to continue.')
+            return
+          }
           if (r.code) {
             sessionStorage.setItem('pair', r.code)
             return prepare()
           }
+          $('notice').hidden = true
           await refresh()
         } catch (e) {
           await prepare()
@@ -2759,8 +2798,26 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
       window.addEventListener('pageshow', (e) => {
         if (e.persisted) location.reload()
       })
-      window.addEventListener('pagehide', lock)
-      refresh().catch((e) => toast(e.message, true))
+      window.addEventListener('pagehide', () => {
+        invitation = undefined
+        lock()
+      })
+      async function startDashboard() {
+        $('retry-login').hidden = true
+        $('unlock').hidden = false
+        try {
+          await refresh()
+        } catch (e) {
+          if (!$('app').hidden) return toast(e.message, true)
+          $('login-title').textContent = 'Could not reach your relay'
+          $('intro').textContent =
+            'If you just deployed, allow a minute for Cloudflare to finish setup. ' + e.message
+          $('retry-login').hidden = false
+          $('unlock').hidden = true
+        }
+      }
+      bind('retry-login', startDashboard)
+      startDashboard()
     </script>
   </body>
 </html>

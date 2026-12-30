@@ -1,8 +1,8 @@
 // Guided first install. Updates deliberately use a different command so that
 // an empty checkout can never silently replace a live relay's encryption keys.
 import { spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { createHash, randomBytes } from 'node:crypto'
+import { existsSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 import { isDeepStrictEqual } from 'node:util'
 import { configPath, deployment, productionOrigin, writeConfig } from './deployment.mjs'
@@ -141,15 +141,25 @@ export async function setup({
   const args = [cli, 'deploy', '--config', configPath, '--secrets-file', keys]
   exec(...args, '--dry-run')
   await available()
-  exec(...args)
-  log('Open ' + origin + ' and choose Create passkey. Only approve the ID shown on your own device.')
-  log('To finish later, run npm run approve -- PAIRING_ID within 30 minutes of creating the passkey.')
-  const code = await ask('Enter your public pairing ID, or press Enter to finish later.')
-  if (!code) return
-  if (!/^[0-9a-f]{20}$/i.test(code))
-    throw Error('Expected the public 20-character pairing ID. Run npm run approve -- PAIRING_ID to retry.')
-  exec('scripts/approve.mjs', code)
-  log('Choose Check approval and sign in. Under Gmail, open setup and choose how many accounts to connect.')
+  // Give the installing browser a short-lived proof of deployment.
+  // The long-term enrollment secret never goes into a URL or browser.
+  const invitation = randomBytes(32).toString('base64url')
+  const digest = createHash('sha256').update(invitation).digest('hex')
+  const file = '.wrangler/install-' + randomBytes(8).toString('hex') + '.json'
+  const expiry = Date.now() + 30 * 60 * 1000
+  writeFileSync(file, JSON.stringify({ ...readJSON(keys), FIRST_OWNER: expiry + '.' + digest }), {
+    flag: 'wx',
+    mode: 0o600,
+  })
+  try {
+    exec(...args.slice(0, -1), file)
+  } finally {
+    unlinkSync(file)
+  }
+  log('Deployment complete. Open this private link on your own device to create your passkey.')
+  log('Anyone with the link could claim this new relay until it is paired or the link expires in 30 minutes.')
+  log(origin + '/#setup=' + invitation)
+  log('After pairing, use ' + origin + '. If the link expires, the dashboard explains manual pairing.')
 }
 
 if (import.meta.main) {

@@ -99,6 +99,7 @@ export interface Env {
   AUTH_LIMIT: RateLimit
   DEVICE_KEY: string
   APPROVE_HASH: string
+  FIRST_OWNER?: string
   VAULT_KEY: string
 }
 type Connection = { id: string; encrypted: string; writeAfter?: number }
@@ -1576,7 +1577,11 @@ export default {
         return fail(404)
       const body = await read(req, 16384)
       if (!body) return fail(413)
-      return access.fetch('https://registry' + path, { method: 'POST', headers, body })
+      const forwarded = new Headers(headers)
+      const invitation = req.headers.get('X-Relay-Setup')
+      if ((path === '/owner/begin' || path === '/owner/finish') && invitation?.length === 43)
+        forwarded.set('X-Relay-Setup', invitation)
+      return access.fetch('https://registry' + path, { method: 'POST', headers: forwarded, body })
     }
     if (path === '/' && ['GET', 'HEAD'].includes(req.method)) {
       const nonce = crypto.randomUUID()

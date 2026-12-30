@@ -94,7 +94,19 @@ export class Access extends DurableObject<Env> {
     const id = hash(readCookie(req, origin, 'sid'))
     return this.recent<Session>('sessions').find((x) => match(id, x.id))
   }
-  private async begin(origin: string) {
+  private validInvite(req: Request, origin: string) {
+    const invitation = req.headers.get('X-Relay-Setup')
+    const [until, digest] = (this.env.FIRST_OWNER ?? '').split('.')
+    return !!(
+      invitation &&
+      origin === site &&
+      /^[\w-]{43}$/.test(invitation) &&
+      Number(until) > Date.now() &&
+      digest &&
+      match(hash(invitation), digest)
+    )
+  }
+  private async begin(req: Request, origin: string) {
     const join = !this.kv.get('owner')
     const rpID = new URL(origin).hostname
     const options = join
@@ -109,7 +121,11 @@ export class Access extends DurableObject<Env> {
       : await generateAuthenticationOptions({ rpID, userVerification: 'required' })
     const challenge = { join, value: options.challenge, until: Date.now() + 180000 }
     this.kv.put('challenges', [challenge, ...this.recent<Challenge>('challenges').slice(0, 31)])
-    return json({ join, options }, 200, cookie(origin, 'challenge', challenge.value, 180))
+    return json(
+      { join, options, autoApprove: join && this.validInvite(req, origin) },
+      200,
+      cookie(origin, 'challenge', challenge.value, 180),
+    )
   }
   private async finish(req: Request, origin: string) {
     const input = await req.json<RegistrationResponseJSON | AuthenticationResponseJSON>()
@@ -136,6 +152,14 @@ export class Access extends DurableObject<Env> {
       })
       if (!result.verified || !result.registrationInfo.userVerified || this.kv.get('owner')) return error()
       const key = result.registrationInfo.credential
+      // Only the newly verified credential can use the install link.
+      // Do the final owner check and write together, without awaiting I/O.
+      if (this.validInvite(req, origin)) {
+        this.kv.put('owner', key)
+        this.kv.delete('pending')
+        this.kv.delete('challenges')
+        return json({ approved: true }, 200, cookie(origin, 'challenge', '', 0))
+      }
       // A public reference to the new credential, never sufficient to sign in.
       const code = hash(key.id + ':' + Buffer.from(key.publicKey).toString('base64url'))
         .slice(0, 20)
@@ -283,7 +307,7 @@ export class Access extends DurableObject<Env> {
       if (path === '/approve') return this.approve((await req.json<{ code: string }>()).code)
       const origin = originFor(new URL(req.headers.get('X-Relay-Origin')!))
       if (!origin) return error()
-      if (path === '/owner/begin') return this.begin(origin)
+      if (path === '/owner/begin') return this.begin(req, origin)
       if (path === '/owner/finish') return await this.finish(req, origin)
       const data = req.method === 'POST' ? await req.json<Record<string, string>>() : {}
       const session = this.session(req, origin)

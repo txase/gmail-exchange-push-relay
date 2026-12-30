@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -13,7 +14,6 @@ const accounts = [
   { id: account, name: 'Personal' },
 ]
 const token = 'mock-token'
-const code = 'A'.repeat(20)
 const subdomain = 'owner-01'
 const origin = 'https://mail-relay.' + subdomain + '.workers.dev'
 const keypath = '.wrangler/production.json'
@@ -28,7 +28,9 @@ async function simulate(
 ) {
   const commands = []
   const trace = []
-  let lookups = 0
+  let lookups = 0,
+    invite,
+    temporary
   await setup({
     ask(prompt) {
       assert(answers.length, prompt)
@@ -50,14 +52,20 @@ async function simulate(
       if (args[0] === 'scripts/initialize.mjs') execFileSync(process.execPath, [join(root, args[0])])
       else if (args[1] === 'deploy') {
         assert.equal(args[3], configPath)
-        assert.equal(args[5], keypath)
+        if (args.includes('--dry-run')) assert.equal(args[5], keypath)
+        else {
+          temporary = args[5]
+          const { FIRST_OWNER, ...saved } = JSON.parse(readFileSync(temporary))
+          assert.deepEqual(saved, JSON.parse(readKeys()))
+          invite = FIRST_OWNER
+        }
         assert(!trace.join('').includes(JSON.parse(readKeys()).VAULT_KEY))
         assert.equal(
           trace.some((message) => message.includes(productionOrigin())),
           true,
         )
         if (interrupt) throw Error('dry run interrupted')
-      } else assert(args[1] === 'login' || (args[0] === 'scripts/approve.mjs' && args[1] === code))
+      } else assert.equal(args[1], 'login')
     },
     async request(input, opts) {
       const url = new URL(input)
@@ -81,6 +89,17 @@ async function simulate(
       return ++lookups === conflict ? response({ name: 'mail-relay' }) : absent()
     },
   })
+  if (temporary) {
+    const link = trace.find((s) => s.startsWith(origin + '/#setup='))
+    const code = new URL(link).hash.slice(7)
+    assert.match(code, /^[\w-]{43}$/)
+    const [expiry, digest] = invite.split('.')
+    assert(Number(expiry) > Date.now() && Number(expiry) <= Date.now() + 1800000)
+    assert.equal(createHash('sha256').update(code).digest('hex'), digest)
+    assert(!existsSync(temporary))
+    assert(!trace.join('').includes(readFileSync('.wrangler/enroll', 'utf8')))
+    assert(!commands.join('').includes(code))
+  }
   assert.equal(answers.length, 0)
   return commands
 }
@@ -99,13 +118,12 @@ try {
   assert.equal(productionOrigin(), origin)
   await assert.rejects(simulate([...custom]), /configuration differs/)
   await assert.rejects(simulate(['2', '', 'y'], { conflict: 2 }), /already exists/)
-  const commands = await simulate(['', 'y', code], { login: true, single: true })
+  const commands = await simulate(['', 'y'], { login: true, single: true })
   assert.match(commands[0], / login$/)
   assert.match(commands[1], / deploy .* --dry-run$/)
-  assert.equal(commands[1], commands[2] + ' --dry-run')
-  assert.equal(commands[3], 'scripts/approve.mjs ' + code)
+  assert.match(commands[2], / deploy .* --secrets-file .*install-/)
   assert.equal(saved, readKeys())
-  assert.equal(commands.length, 4)
+  assert.equal(commands.length, 3)
   console.log('PASS guided login, account selection, cancellation, conflicts, retries and pairing')
 } finally {
   process.chdir(root)
