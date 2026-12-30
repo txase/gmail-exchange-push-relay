@@ -38,6 +38,7 @@ import {
 } from './draft-status.ts'
 import { securityHeaders } from './access.ts'
 import { SearchBudget, budgetKey, searchScope, searchReport, type TrackFetch } from './search-budget.ts'
+import { timingKey, type FindTiming } from './find-timing.ts'
 import { findMail } from './find.ts'
 import type { FindCache, FindUsage } from './find-cache.ts'
 
@@ -64,6 +65,7 @@ export function resetViews(kv: SyncKvStorage) {
   for (const key of [
     'tree',
     budgetKey,
+    timingKey,
     'folderIds',
     'lastFolders',
     'trialInboxReload',
@@ -110,6 +112,7 @@ type Options = Outbox & {
   vault: string
   context: string
   previews: FindCache
+  timing?: FindTiming
   log: (action: string, note: string, find?: FindUsage) => void
 }
 function draftUploadIssue(opt: Options, col: Tag, ops: Tag[], replayOnly: boolean) {
@@ -132,7 +135,7 @@ export class Pilot {
   constructor(opt: Options) {
     this.opt = opt
     this.kv = opt.store.kv
-    this.budget = new SearchBudget(this.kv)
+    this.budget = new SearchBudget(this.kv, opt.timing)
     const blob = this.kv.get<string>('tree')
     this.tree = blob ? unseal<Tree>(opt.vault, 'tree:' + opt.context, blob) : { key: '', folders: [] }
   }

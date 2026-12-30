@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import type { FindInput, FindTiming } from './find-timing.ts'
 import type { FindUsage } from './find-cache.ts'
 import type { MailSearch } from './folders.ts'
 import type { Message, Pref } from './mail.ts'
@@ -74,14 +75,21 @@ export class SearchBudget {
   private state?: BudgetState
   private report?: Counts
   private kv: SyncKvStorage
-  constructor(kv: SyncKvStorage) {
+  private timing?: FindTiming
+  constructor(kv: SyncKvStorage, timing?: FindTiming) {
+    this.timing = timing
     this.kv = kv
   }
   private load() {
     return (this.state ??= this.kv.get<BudgetState>(budgetKey) ?? { bins: [], until: 0, strikes: 0 })
   }
-  begin(when: number) {
+  begin(when: number, input?: FindInput) {
     const s = this.load()
+    if (this.timing && input) {
+      const now = Date.now()
+      const prior = s.bins.reduce((sum, [end, n]) => sum + (end + 60000 > now ? n : 0), 0)
+      this.timing.begin(input, prior)
+    }
     if (!s.latest || s.latest.when < when) {
       s.latest = {
         when,
@@ -125,6 +133,7 @@ export class SearchBudget {
     synced: number,
     usage?: FindUsage,
   ) {
+    if (this.timing) this.timing.dataPage = true
     const r = this.report
     if (!r) return
     r.pages++
@@ -205,6 +214,7 @@ export class SearchBudget {
     const last = s.bins.at(-1)
     if (last?.[0] === end) last[1] += units
     else s.bins.push([end, units])
+    if (this.timing) this.timing.units += units
     if (r) {
       r.units += units
       if (format) r[kind]++
@@ -226,6 +236,7 @@ export class SearchBudget {
   }
   finish(error?: unknown) {
     if (!this.state) return
+    this.timing?.finish(this.kv, !!error)
     if (this.state.latest) this.state.latest.updated = Date.now()
     this.kv.put(budgetKey, this.state)
     if (error && this.state.until > Date.now() && !(error instanceof SearchPause))

@@ -151,7 +151,7 @@ export async function findMail(
   if (entry && entry.when <= Date.now() - searchLifetime) entry = undefined
   const when = entry?.when ?? Date.now()
   const meter = searchScope.getStore()
-  meter?.begin(when)
+  meter?.begin(when, { id, terms, folder: folder?.id, start, cached: !!entry })
   if (entry?.usage) usage = { ...entry.usage }
   // Mail may probe once past the last page even after receiving Total.
   // Return an empty success without waking Gmail or dropping earlier hits.

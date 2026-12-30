@@ -271,7 +271,15 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
     recent,
     report: async () => (await owner('health', { box })).search,
   })
-  assert.doesNotMatch(JSON.stringify((await owner('health', { box })).events), /lighthouse|PrivateCommand/i)
+  const diagnostics = await owner('health', { box })
+  assert.doesNotMatch(JSON.stringify(diagnostics), /lighthouse|PrivateCommand|overquota|marker/i)
+  assert.equal(diagnostics.timings.length, 6)
+  const paused = diagnostics.timings.at(-1)
+  assert.equal(paused.errors, 1)
+  assert.equal(paused.units, 0)
+  assert.equal(paused.sameId, true)
+  assert.equal(paused.sameTerms, false)
+  assert(paused.received > 1 && paused.queued <= paused.started)
   console.log('PASS older Inbox search, combined IDs, paired-only redacted search diagnostics')
   assert.equal(encode(C('MIME'))[6], 0x10)
   console.log(

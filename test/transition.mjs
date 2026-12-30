@@ -24,6 +24,7 @@ const hooks = registerHooks({
 const { Mailbox } = await import('../src/index.ts')
 const { pushScope } = await import('./push-scope.mjs')
 const { readRoundTrip } = await import('./read-echo.mjs')
+const { exerciseTiming } = await import('./find-timing.mjs')
 hooks.deregister()
 const values = new Map()
 const kv = {
@@ -70,6 +71,7 @@ globalThis.fetch = async (url, options) => {
   requests++
   return fakeGmail(u.pathname.split('/me/')[1], new Request(url, options), u)
 }
+await exerciseTiming({ Mailbox, kv, device, preview, vault })
 await pushScope({ Mailbox, kv, device, email, preview, vault })
 const box = new Mailbox(
   { storage: { kv, setAlarm: async () => {} }, getWebSockets: () => [] },

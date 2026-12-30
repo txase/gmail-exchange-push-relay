@@ -33,6 +33,7 @@ import {
 } from './draft-status.ts'
 import { Pilot, isCompose, invalidate, resetViews, pendingView, knownReads } from './pilot.ts'
 import { FindCache, type FindUsage } from './find-cache.ts'
+import { findTimings, FindTiming, receivedHeader } from './find-timing.ts'
 import { FindFailure } from './find.ts'
 import { searchReport, SearchPause } from './search-budget.ts'
 import {
@@ -377,6 +378,7 @@ export class Mailbox extends DurableObject<Env> {
       ...this.health(),
       delivery: trial ? deliveryReport(this.kv) : undefined,
       search: trial ? searchReport(this.kv) : undefined,
+      timings: trial ? findTimings(this.kv) : undefined,
       paging: trial ? progress(inbox?.state) : this.kv.get('pagingSummary'),
       backup: this.kv.get('unreadReceipt'),
       pilot: trial
@@ -1162,8 +1164,23 @@ export class Mailbox extends DurableObject<Env> {
         const token = () => this.token(connection)
         const mode = this.trial(id)
         if (mode) {
+          const queued = Date.now()
           const run = async () => {
+            const started = Date.now()
             const pilot = new Pilot({
+              timing:
+                cmd === 'Find'
+                  ? new FindTiming(
+                      {
+                        received: Number(req.headers.get(receivedHeader)) || queued,
+                        queued,
+                        started,
+                      },
+                      this.env.VAULT_KEY,
+                      connection.id,
+                      id,
+                    )
+                  : undefined,
               previews: (this.previews ??= new FindCache(this.kv.get<string>('history'))),
               signal,
               mode,
@@ -1461,6 +1478,7 @@ async function read(req: Request, max: number) {
 }
 export default {
   async fetch(req, env) {
+    const received = Date.now()
     const url = new URL(req.url),
       path = url.pathname,
       auth = req.headers.get('Authorization') || ''
@@ -1672,6 +1690,9 @@ export default {
     if (!body) return fail(413)
     const stub = env.MAIL.getByName(box)
     if (cmd === 'Ping') return listen(req, stub, target, body)
-    return stub.fetch(target, { method: 'POST', body })
+    // The Worker supplies this stamp before auth and body buffering.
+    // Never forward a timestamp supplied by the phone.
+    const timing = cmd === 'Find' ? { [receivedHeader]: String(received) } : undefined
+    return stub.fetch(target, { method: 'POST', body, headers: timing })
   },
 } satisfies ExportedHandler<Env>

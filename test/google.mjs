@@ -147,6 +147,8 @@ export async function google(origin, t) {
         headers: {
           'Content-Type': wbxml,
           ...(protocol.header ? { 'MS-ASProtocolVersion': protocol.header } : {}),
+          // A phone cannot choose the arrival time in the owner report.
+          ...(n.name === 'Find' ? { 'X-Relay-Find-Received': '1' } : {}),
           authorization: 'Basic ' + Buffer.from(login.user + ':' + login.password).toString('base64'),
         },
         body: encode(n),
