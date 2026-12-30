@@ -644,9 +644,11 @@ export class Pilot {
     const s: State = { ...newState(), mailbox: this.opt.email }
     const ids = new Set<string>()
     for (const op of all(n, 'Fetch').slice(0, 12)) {
+      // A Search result can point to an item outside the synced folder.
+      // Select the same lookup key gmailItems uses when both IDs arrive.
       const folder =
-        get(op, 'CollectionId') ||
         get(op, 'LongId').split(':')[0] ||
+        get(op, 'CollectionId') ||
         get(op, 'FileReference').match(/^g([a-zA-Z0-9]+)\./)?.[1]
       if (folder) ids.add(folder)
     }

@@ -75,6 +75,9 @@ export async function fakeGmail(path: string, req: Request, url: URL) {
     return json({ historyId: '600', history: [{ id: '599', messagesAdded: [{ message: msg('arrival') }] }] })
   if (path === 'messages' && req.method === 'GET') {
     const labels = q.getAll('labelIds')
+    // This message was never returned in any sync window.
+    if (q.get('q') === '"lighthouse"' && labels.join() === 'INBOX')
+      return json({ messages: [{ id: 'ancient' }], resultSizeEstimate: 1 })
     let list = [...items].filter(
       ([, l]) =>
         labels.every((x) => l.includes(x)) &&
@@ -130,6 +133,18 @@ export async function fakeGmail(path: string, req: Request, url: URL) {
     return json({ id: 'out-' + sent.length })
   }
   const [, id, op] = path.split('/')
+  if (id === 'ancient' && req.method === 'GET' && !op)
+    return json({
+      id,
+      labelIds: ['INBOX'],
+      internalDate: String(Date.parse('2019-01-13T23:00:00.000Z')),
+      sizeEstimate: 100,
+      payload: {
+        headers: [{ name: 'Subject', value: 'lighthouse' }],
+        mimeType: 'text/plain',
+        body: { data: 'aGk', size: 2 },
+      },
+    })
   if (id?.match(/^draft-\d+$/)) newDraftReads++
   if (!items.has(id)) return new Response(null, { status: 404 })
   if (['modify', 'trash', 'untrash'].includes(op) && req.method === 'POST') {

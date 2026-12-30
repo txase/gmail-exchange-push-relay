@@ -206,6 +206,32 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
   const hit = await request(I('ItemOperations', I('Fetch', Q('LongId', longId))))
   assert.equal(get(sub(sub(sub(hit, 'Response'), 'Fetch'), 'Properties'), 'Subject'), 'invoice old')
   assert.equal(encode(Q('LongId'))[6], 0x18)
+  const scoped = Q(
+    'Search',
+    Q(
+      'Store',
+      Q('Name', 'Mailbox'),
+      Q('Query', Q('And', A('Class', 'Email'), A('CollectionId', inbox), Q('FreeText', 'lighthouse'))),
+      Q('Options', Q('RebuildResults'), Q('Range', '0-24'), Q('DeepTraversal')),
+    ),
+  )
+  for (const protocol of [{ header: '16.0' }, { compact: 160, code: 16 }]) {
+    const response = await request(scoped, 200, undefined, undefined, protocol)
+    const store = sub(sub(response, 'Response'), 'Store')
+    const item = sub(store, 'Result')
+    assert.equal(get(store, 'Total'), '1')
+    assert.equal(get(item, 'CollectionId'), inbox)
+    assert.equal(get(sub(item, 'Properties'), 'DateReceived'), '2019-01-13T23:00:00.000Z')
+    const fetch = I(
+      'Fetch',
+      I('Store', 'Mailbox'),
+      A('CollectionId', inbox),
+      Q('LongId', get(item, 'LongId')),
+    )
+    const opened = await request(I('ItemOperations', fetch))
+    assert.equal(get(sub(sub(sub(opened, 'Response'), 'Fetch'), 'Properties'), 'Subject'), 'lighthouse')
+  }
+  console.log('PASS older Inbox search with both collection and search IDs')
   assert.equal(encode(C('MIME'))[6], 0x10)
   console.log(
     'PASS isolated trial folders, virtual and real parents, archived mail, drafts, scoped attachments, preview protection, server search and long ID',
