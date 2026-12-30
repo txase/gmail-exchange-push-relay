@@ -577,6 +577,28 @@ export class Mailbox extends DurableObject<Env> {
       limit?: number
     }>()
     const current = this.current()
+    if (path === '/_device-status' && current && data.device) {
+      const id = data.device
+      if (this.kv.get('revoked:' + id)) return json({}, 401)
+      const mode = this.trial(id)
+      const folder = mode ? inboxFolder(mode) : '2'
+      const c = this.client(id)
+      const listening = this.opened(id).some((ws) => {
+        const listener = ws.deserializeAttachment() as Listener
+        return listener.folders.includes(folder) && listener.start + listener.seconds * 1000 > Date.now()
+      })
+      const synced = mode ? this.kv.get<View>(folderKey(folder))?.client.delivered : c.delivered
+      const h = this.health()
+      return json({
+        paired: true,
+        synced: !!synced,
+        listening,
+        expires: h.expires,
+        notified: h.notified,
+        failed: !!h.failed,
+        last: h.last,
+      })
+    }
     if (path === '/_scroll' && !current && data.device && data.user) {
       const id = data.device
       if (this.kv.get('revoked:' + id)) return json({}, 401)
@@ -1520,7 +1542,7 @@ export default {
       } catch {
         return fail(401)
       }
-      const r = await access.fetch('https://registry/notify', {
+      const r = await access.fetch('https://registry/' + ('probe' in message ? 'setup-event' : 'notify'), {
         method: 'POST',
         body: JSON.stringify(message),
       })
@@ -1563,6 +1585,9 @@ export default {
           'scroll',
           'list',
           'config',
+          'prepare-project',
+          'project-status',
+          'device-status',
           'connect',
           'disconnect',
           'resync',

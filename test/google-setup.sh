@@ -22,6 +22,7 @@ case "$*" in
   'projects create '*) touch project ;;
   'services list '*) printf '%s\n' gmail.googleapis.com iam.googleapis.com pubsub.googleapis.com ;;
   'services enable '*) exit 1 ;;
+  'pubsub topics publish '*) [[ -f subscription ]] ;;
   'pubsub topics describe '*) [[ -f topic ]] || missing; echo gmail-relay ;;
   'pubsub topics create '*)
     case "$SCENARIO" in
@@ -51,7 +52,8 @@ run_setup() {
   export SCENARIO="$1"
   shift
   : > "$dir/log"
-  sed 's|__RELAY_ORIGIN__|https://relay.example.com|g' scripts/google-cloud.sh |
+  sed "s|__RELAY_PROBE__|${PROBE:-__RELAY_PROBE__}|" scripts/google-cloud.sh |
+    sed 's|__RELAY_ORIGIN__|https://relay.example.com|g' |
     bash -s -- "$@" > "$dir/out" 2>&1
 }
 reject() {
@@ -81,9 +83,14 @@ absent 'projects create|service-accounts create|services enable'
 run_setup already "$project"
 grep -q 'Push subscription verified' "$dir/out"
 absent 'projects create|service-accounts create|topics create|subscriptions create'
-reject mismatch "$project"
+absent 'topics publish'
+probe=$(printf '%043d' 7)
+PROBE="$probe" run_setup already "$project"
+grep -Fxq "pubsub topics publish gmail-relay --project=$project --message={\"relaySetup\":\"$probe\"}" "$dir/log"
+grep -q 'Test event sent' "$dir/out"
+PROBE="$probe" reject mismatch "$project"
 grep -q 'different settings' "$dir/out"
-absent 'add-iam|subscriptions create'
+absent 'add-iam|subscriptions create|topics publish'
 rm "$dir/"{account,topic,subscription,retried}
 run_setup transient --new "$project"
 grep -q "^projects create $project " "$dir/log"

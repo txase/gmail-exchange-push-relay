@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Mail Relay · Devices</title>
+    <title>Mail Relay</title>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%234e4adb'/%3E%3Cpath fill='white' d='M6 19 33 7 21 34 17 23 27 13 15 21Z'/%3E%3C/svg%3E"
@@ -870,6 +870,537 @@
       #google-state {
         font-size: 0.93rem;
       }
+      /* Primary dashboard and the first-run guide. */
+      :root {
+        --accent: #5142cb;
+        --ink: #17223e;
+        --green: #08705c;
+        --muted: #54627a;
+        --soft: #f0efff;
+      }
+      body {
+        background: #f5f7fc;
+        font-size: 15px;
+      }
+      .wrap {
+        max-width: 1010px;
+      }
+      #app main {
+        padding-bottom: 54px;
+      }
+      .intro h1 {
+        font-weight: 730;
+        letter-spacing: -0.044em;
+      }
+      .intro p {
+        color: var(--muted);
+      }
+      .kicker {
+        font-weight: 700;
+        color: var(--accent);
+        font-size: 12px;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+      }
+      #journey {
+        display: grid;
+        grid-template-columns: minmax(202px, 0.88fr) minmax(0, 2.25fr);
+        gap: 30px;
+        margin-bottom: 26px;
+      }
+      #journey aside {
+        padding: 22px 0 12px;
+      }
+      #task,
+      #journey aside,
+      .copy-field div,
+      .device div {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      #task .card {
+        padding: 30px;
+        margin: 0;
+        box-shadow: 0 8px 25px #22275b06;
+      }
+      #task h2 {
+        font-size: 24px;
+        letter-spacing: -0.035em;
+        line-height: 1.22;
+        margin: 8px 0 14px;
+      }
+      #task .panel p {
+        color: var(--muted);
+        line-height: 1.58;
+      }
+      #task label {
+        font-size: 14px;
+      }
+      #task #audience {
+        margin-top: 9px;
+      }
+      #task .panel a,
+      .read-mode a {
+        color: var(--accent);
+        font-weight: 620;
+        text-underline-offset: 3px;
+      }
+      #task #new-script {
+        margin-right: 6px;
+      }
+      #step-count {
+        color: var(--muted);
+      }
+      #steps {
+        list-style: none;
+        padding: 0;
+        margin: 22px 0 26px;
+        counter-reset: step;
+      }
+      #steps li {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: var(--muted);
+        font-size: 14px;
+        font-weight: 550;
+        counter-increment: step;
+      }
+      #steps li + li {
+        margin-top: 22px;
+      }
+      #steps span {
+        border-radius: 50%;
+        border: 1px solid #d3d9e6;
+        display: grid;
+        place-items: center;
+        width: 31px;
+        height: 31px;
+        background: white;
+        flex: none;
+      }
+      #steps li:not(:last-child):after {
+        content: '';
+        position: absolute;
+        left: 15px;
+        top: 31px;
+        height: 22px;
+        border-left: 1px solid #d3d9e6;
+      }
+      #steps span:before {
+        content: counter(step);
+        font-size: 13px;
+        font-weight: 660;
+      }
+      #steps .done span {
+        background: #dcf4ed;
+        color: var(--green);
+        border-color: transparent;
+      }
+      #steps .done span:before {
+        content: '✓';
+        font-size: 16px;
+      }
+      #steps [aria-current] {
+        color: var(--accent);
+        font-weight: 700;
+      }
+      #steps [aria-current] span {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: white;
+        box-shadow: 0 0 0 4px #e5e3ff;
+      }
+      .host {
+        display: flex;
+        gap: 7px;
+        padding-top: 18px;
+        border-top: 1px solid var(--line);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .host svg {
+        width: 15px;
+      }
+      .step-bottom {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 14px;
+      }
+      .step-bottom:has(button:not([hidden])) {
+        border-top: 1px solid var(--line);
+        padding-top: 12px;
+      }
+      #configure summary,
+      #experiments > summary,
+      .group > summary {
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .directions {
+        padding-left: 22px;
+        line-height: 1.55;
+      }
+      .directions li::marker {
+        color: var(--accent);
+        font-weight: 700;
+      }
+      .copy-field,
+      .check-line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        background: #f5f6fd;
+        border-radius: 12px;
+        padding: 15px;
+        font-size: 14px;
+      }
+      #script-target {
+        overflow-wrap: anywhere;
+        font-weight: 620;
+      }
+      #script {
+        white-space: pre;
+        word-break: normal;
+        overflow: auto;
+        font-size: 12px;
+      }
+      #probe-note {
+        flex: 1 1 175px;
+      }
+      #gmail-ready,
+      #client-status,
+      #project-result {
+        background: #e6f8f1;
+        padding: 12px;
+        border-radius: 10px;
+        color: var(--green) !important;
+      }
+      #gmail-ready.error,
+      #client-status.error,
+      #connection-error {
+        background: #fff0ee;
+        color: #9d382a !important;
+        padding: 14px;
+        margin: 0 0 18px;
+        border-radius: 10px;
+      }
+      #client-file {
+        font-size: 14px;
+      }
+      #google-form {
+        gap: 6px;
+      }
+      #google-form #manual-client label {
+        margin: 12px 0;
+      }
+      #save-google {
+        margin-top: 8px;
+      }
+      #connect-home {
+        display: inline-block;
+        margin: 6px 8px 0 0;
+      }
+      #task .rowform label {
+        flex-basis: 100%;
+      }
+      #task #device-help {
+        color: var(--muted);
+      }
+      #account-tools {
+        margin: 20px auto;
+      }
+      #account-tools > summary {
+        font-weight: 600;
+        font-size: 14px;
+        margin-bottom: 16px;
+        color: var(--muted);
+      }
+      #overview,
+      #accounts {
+        display: grid;
+        gap: 16px;
+      }
+      #project-footer {
+        flex-wrap: wrap;
+        margin-bottom: 20px;
+      }
+      #accounts .mail-account {
+        padding: 23px 26px 8px;
+        overflow-wrap: anywhere;
+      }
+      .address {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+      }
+      .address strong {
+        font-size: 19px;
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+      }
+      .address .icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 13px;
+        display: grid;
+        place-items: center;
+        background: var(--soft);
+        color: var(--accent);
+        flex: none;
+      }
+      .address .icon svg {
+        width: 22px;
+        height: 22px;
+      }
+      .address .small {
+        margin-top: 3px;
+        font-size: 13px;
+      }
+      .mail-links {
+        gap: 10px 24px;
+        margin: 20px 0 16px;
+      }
+      .mail-links div {
+        font-size: 14px;
+        font-weight: 580;
+      }
+      .mail-account .status-copy {
+        margin: 6px 0 18px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .group {
+        border-top: 1px solid var(--line);
+        padding: 0;
+      }
+      .group > summary {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        list-style: none;
+        color: var(--ink);
+        padding: 16px 0;
+      }
+      .group > summary::-webkit-details-marker {
+        display: none;
+      }
+      .group > summary svg {
+        color: var(--muted);
+      }
+      .group > summary:after {
+        content: '';
+        width: 7px;
+        height: 7px;
+        margin: 0 6px 2px auto;
+        border-right: 2px solid #7c88a2;
+        border-bottom: 2px solid #7c88a2;
+        transform: rotate(45deg);
+      }
+      .group[open] > summary:after {
+        transform: rotate(225deg);
+      }
+      .group[open] {
+        padding-bottom: 18px;
+      }
+      .group > details {
+        margin-top: 12px;
+      }
+      .group .read-mode,
+      .group .trial {
+        margin: 0 0 12px;
+      }
+      .group .trial {
+        padding: 16px;
+      }
+      .group .mail-actions,
+      .group .recovery {
+        margin-top: 12px;
+      }
+      .group .recovery {
+        display: grid;
+        gap: 10px;
+        justify-items: start;
+      }
+      .danger {
+        color: #ae3a32;
+      }
+      .diag-info,
+      .counts {
+        font-size: 13px;
+        line-height: 1.6;
+        color: var(--muted);
+      }
+      #devices .device {
+        border-top: 1px solid var(--line);
+        margin-top: 14px;
+        gap: 10px;
+      }
+      .device > div:first-child {
+        font-weight: 620;
+      }
+      .device small {
+        font-weight: 400;
+      }
+      #devices button {
+        font-size: 13px;
+        padding: 8px 11px;
+      }
+      #devices .mail-actions {
+        gap: 6px;
+      }
+      #devices .mail-actions button:last-child {
+        color: #99382f;
+      }
+      #experiments {
+        border-top: 1px solid var(--line);
+        padding-top: 18px;
+        margin-top: 24px;
+      }
+      #experiments > summary {
+        font-size: 13px;
+      }
+      #check-device {
+        padding: 18px 0 0;
+        border-top: 1px solid var(--line);
+        margin-top: 18px;
+      }
+      #check-device h3 {
+        margin: 0;
+        font-size: 17px;
+        overflow-wrap: anywhere;
+        flex: 1;
+        min-width: 0;
+      }
+      #milestones {
+        list-style: none;
+        padding: 0;
+        margin: 12px 0;
+      }
+      #milestones li {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 6px 0;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      #milestones li:before {
+        content: '…';
+        border-radius: 50%;
+        color: var(--muted);
+        background: #eff1f7;
+        display: grid;
+        place-items: center;
+        width: 22px;
+        height: 22px;
+        flex: none;
+        font-weight: 650;
+      }
+      #milestones .done {
+        color: var(--green);
+      }
+      #milestones .done:before {
+        content: '✓';
+        color: var(--green);
+        background: #dcf4ed;
+      }
+      #finish-setup {
+        margin-top: 14px;
+      }
+      #check-result {
+        font-weight: 550;
+      }
+      #instructions #check-device {
+        padding-bottom: 14px;
+      }
+      #instructions .small {
+        font-size: 13px;
+      }
+      .step-bottom button.bare {
+        padding-left: 0;
+      }
+      #login #code {
+        overflow-wrap: anywhere;
+      }
+      #login #manual-pair {
+        font-size: 13px;
+        user-select: all;
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 800px) {
+        #journey {
+          display: block;
+        }
+        #journey aside {
+          padding: 0 0 18px;
+        }
+        #steps {
+          display: flex;
+          gap: 5px;
+          margin: 10px 0 0;
+        }
+        #steps li,
+        #steps li + li {
+          height: 5px;
+          flex: 1;
+          border-radius: 5px;
+          overflow: hidden;
+          font-size: 0;
+          margin: 0;
+          background: #dee3ee;
+        }
+        #steps li[aria-current] {
+          background: var(--accent);
+        }
+        #steps li.done {
+          background: #21957e;
+        }
+        #steps span,
+        .host,
+        #steps li:after {
+          display: none;
+        }
+        #task .card,
+        #accounts .mail-account {
+          padding: 20px;
+        }
+        #task h2 {
+          font-size: 21px;
+        }
+        .address strong {
+          font-size: 16px;
+        }
+        .address .icon {
+          width: 34px;
+          height: 34px;
+        }
+        .mail-links {
+          gap: 8px 16px;
+        }
+        .mail-links div {
+          justify-content: space-between;
+          width: 100%;
+        }
+        #access > .spread {
+          flex-wrap: wrap;
+        }
+        #project-footer .small {
+          width: 100%;
+        }
+        #accounts .mail-account {
+          padding-bottom: 6px;
+        }
+        #task input,
+        #task select {
+          font-size: 16px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -897,6 +1428,15 @@
           <path d="m9 13 7-7a2 2 0 0 1 3 3l-9 9a4 4 0 0 1-6-6l9-9a6 6 0 0 1 9 9l-9 9" />
         </symbol>
         <symbol id="signout" viewBox="0 0 24 24"><path d="M9 4H4v16h5m-1-8h13l-5-5m5 5-5 5" /></symbol>
+        <symbol id="lock" viewBox="0 0 24 24">
+          <rect x="5" y="10" width="14" height="11" rx="3" />
+          <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" />
+        </symbol>
+        <symbol id="settings" viewBox="0 0 24 24">
+          <path d="M3 7h5m5 0h8M3 17h10m5 0h3" />
+          <circle cx="10.5" cy="7" r="2.5" />
+          <circle cx="15.5" cy="17" r="2.5" />
+        </symbol>
       </defs>
     </svg>
     <section id="login">
@@ -947,11 +1487,11 @@
           <div class="brand">
             <span class="logo"
               ><svg><use href="#plane" /></svg></span
-            >Mail Relay <span class="tag wide">Private relay</span>
+            >Mail Relay
           </div>
           <div class="row">
             <button id="setup">
-              <svg><use href="#phone" /></svg>iPhone setup</button
+              <svg><use href="#phone" /></svg>Setup guide</button
             ><button class="bare" id="logout" title="Sign out" aria-label="Sign out">
               <svg><use href="#signout" /></svg>
             </button>
@@ -961,378 +1501,480 @@
       <main class="wrap">
         <div class="intro spread">
           <div>
-            <h1>Mail Relay</h1>
-            <p>Connect Gmail and set up push in your mail app.</p>
+            <h1 id="page-title">Set up Mail Relay</h1>
+            <p id="subtitle">Get Gmail push in your preferred mail app.</p>
           </div>
           <button aria-label="Refresh activity" id="refresh">
             <svg><use href="#reload" /></svg><span class="wide">Refresh</span>
           </button>
         </div>
-        <section class="card pad panel">
-          <h2>Gmail</h2>
-          <p id="google-state"></p>
-          <p id="connection-error" class="hint" role="alert" hidden></p>
-          <div id="accounts"></div>
-          <details id="configure">
-            <summary>Set up a dedicated Google Cloud project</summary>
-            <label
-              >Which Gmail accounts will you connect?
-              <select id="audience" form="google-form">
-                <option value="external">One or more accounts (External)</option>
-                <option value="personal">Only my Google account (Personal)</option>
-              </select>
-            </label>
-            <p id="single-account" hidden>
-              Only the creator can sign in. Google makes this choice permanent for the project. Use
-              <a
-                href="https://console.cloud.google.com/auth/overview/personal"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Google Personal setup</a
-              >
-              to create a dedicated project and a <b>Web application</b> with the redirect URI below. Download
-              the JSON and import it here to prepare the Cloud Shell script. For manual entry, enter the
-              project ID and choose <b>Resume setup</b>.
-            </p>
-            <p id="multiple-accounts">
-              Choose <b>New project</b> to generate a project ID and a setup script. If you already ran the
-              script, enter the same project ID and choose <b>Resume setup</b>.
-            </p>
-            <div id="personal-client"></div>
-            <label
-              >Project ID
-              <input
-                id="project"
-                form="google-form"
-                required
-                autocapitalize="none"
-                autocorrect="off"
-                spellcheck="false"
-                placeholder="mail-relay-…"
-                maxlength="30"
-              />
-            </label>
-            <div id="setup-actions">
-              <button id="new-script" class="solid">New project</button>
-              <button id="show-script" class="solid" hidden>Resume setup</button>
+        <p id="connection-error" class="hint" role="alert" hidden></p>
+        <div id="journey" hidden>
+          <aside aria-label="Setup progress">
+            <div class="kicker" id="step-count"></div>
+            <ol id="steps">
+              <li><span></span>Secure your relay</li>
+              <li><span></span>Set up Google</li>
+              <li><span></span>Connect Gmail</li>
+              <li><span></span>Add your mail app</li>
+              <li><span></span>Check push</li>
+            </ol>
+            <div class="host">
+              <svg><use href="#lock" /></svg><span id="host"></span>
             </div>
-            <div id="review" hidden>
-              <p><b id="script-target"></b></p>
-              <pre id="script"></pre>
-              <button id="copy-script">Copy for Cloud Shell</button>
-              <p>
-                Review the script, then paste the entire block into
-                <a href="https://shell.cloud.google.com/" target="_blank" rel="noopener noreferrer"
-                  >Google Cloud Shell</a
-                >
-                using the account that owns the project. If setup stops, use the same project ID and
-                <b>Resume setup</b>. No billing account is linked.
-              </p>
-              <p>
-                It can take a few minutes for a new project's location policy to take effect. The script
-                retries topic creation automatically. Only check authenticated push below once you see
-                <b>Push subscription verified</b>.
-              </p>
-            </div>
-            <div id="external-client">
-              <h3>Authorize Gmail</h3>
-              <p id="auth-links" hidden>
-                After Cloud Shell finishes, open
-                <a id="auth-project" target="_blank" rel="noopener noreferrer">Google Auth Platform</a>
-                for <b id="auth-id"></b>. Use this same project for all steps below.
-              </p>
-              <ol>
-                <li>
-                  For personal Gmail, choose <b>External</b> in Testing. In <b>Audience</b>, add your
-                  addresses as test users. In <b>Data Access</b>, add
-                  <code>https://www.googleapis.com/auth/gmail.readonly</code>. Testing grants typically expire
-                  after seven days.
-                </li>
-                <li>
-                  In <b>Clients</b>, create a <b>Web application</b> using the redirect URI below. Download
-                  the client JSON from Google or paste the client ID and secret manually.
-                </li>
-              </ol>
-              <div id="web-client">
+          </aside>
+          <div id="task">
+            <section class="card pad panel" id="configure">
+              <div class="kicker" id="stage-label">Google Cloud</div>
+              <h2 id="config-title">Choose your Google setup</h2>
+              <div id="choose">
                 <p>
-                  Authorized redirect URI<br />
-                  <code id="redirect-uri">__RELAY_ORIGIN__/oauth/google/callback</code>
-                  <button id="copy-uri" class="bare">Copy redirect URI</button>
+                  Google sends Gmail updates through a Cloud project. Set it up once, preferably on a
+                  computer.
                 </p>
                 <label
-                  >Import web client JSON (optional)<input
-                    form="google-form"
-                    id="client-file"
-                    type="file"
-                    accept=".json,application/json"
-                /></label>
-                <p class="small" id="client-status" role="status" hidden></p>
-              </div>
-            </div>
-            <form id="google-form" autocomplete="off">
-              <label
-                >OAuth client ID<input
-                  id="client"
-                  required
-                  autocapitalize="none"
-                  spellcheck="false"
-                  placeholder="…apps.googleusercontent.com"
-              /></label>
-              <label
-                >OAuth client secret<input id="secret" type="password" required autocomplete="off"
-              /></label>
-              <p>
-                Enable push after Cloud Shell reports <b>Push subscription verified</b>. Leaving this
-                unchecked enables 15-minute polling.
-              </p>
-              <label><input id="push" type="checkbox" />Authenticated Pub/Sub setup completed</label>
-              <button class="solid">Save Google configuration</button>
-            </form>
-          </details>
-          <button id="connect" hidden class="solid">Connect Gmail</button>
-          <p class="small">
-            New connections are read-only. Inbox paging starts with up to 36 messages and can load 12 more
-            near the bottom, up to 500 within Mail Days to Sync. Older unread mail is optional. Folder trials
-            and sending are optional on one paired phone per account. Full MIME messages and files are limited
-            to 6 MiB each.
-          </p>
-        </section>
-        <section class="card pad" id="access">
-          <h2>Mail app access</h2>
-          <p id="device-help">Connect Gmail above to create a login for your mail app.</p>
-          <form id="issue" class="rowform">
-            <label>Mailbox<select id="box"></select></label>
-            <label
-              >Device name<input
-                id="device"
-                required
-                maxlength="48"
-                placeholder="My iPhone"
-                autocomplete="off"
-            /></label>
-            <button class="solid">Create app password</button>
-          </form>
-          <div id="devices"></div>
-        </section>
-        <details id="experiments">
-          <summary>Optional tests · Synthetic inbox and paging</summary>
-          <p>These tools use a separate test mailbox. They never send mail to Gmail.</p>
-        <section id="scroll-test" class="card pad panel">
-          <div class="spread">
-            <h2>Scroll test</h2>
-            <span class="badge" id="scroll-state">Test inbox</span>
-          </div>
-          <div id="scroll-empty" hidden>
-            <p>
-              Pair a Test inbox login first. If you already added it, open its Inbox on your phone, then
-              refresh this page.
-            </p>
-            <button id="scroll-setup">Set up Test inbox</button>
-          </div>
-          <div id="scroll-launch" hidden>
-            <p>
-              Check how Apple Mail loads older messages. This adds a separate read-only folder with 120
-              numbered messages to the selected Test inbox login. Gmail is unaffected.
-            </p>
-            <p class="small">
-              For all 120, set Mail Days to Sync to 1 Week or longer on this test account if that option is
-              available.
-            </p>
-            <div class="rowform">
-              <label>Paired test phone<select id="scroll-phone"></select></label>
-              <button class="solid" id="scroll-start">Start scroll test</button>
-            </div>
-          </div>
-          <div id="scroll-live" hidden>
-            <section class="hint" id="paging" hidden>
-              <h3>Paging Test</h3>
-              <div id="paging-setup">
-                <p>
-                  Try loading older mail in a separate synthetic folder. Keep Mail Days to Sync at
-                  <b>3 Days</b>. The first 36 items are visible immediately. Each matching pair of requests
-                  can add 12, up to 72.
+                  >Which Gmail accounts will you connect?
+                  <select id="audience" form="google-form">
+                    <option value="external">One or more accounts (External)</option>
+                    <option value="personal">Only my Google account (Personal)</option>
+                  </select>
+                </label>
+                <p id="multiple-accounts">
+                  Choose External to add more addresses later. While your Google app is in Testing, you’ll
+                  usually need to reconnect every seven days.
                 </p>
-                <button class="solid" id="paging-start">Start paging test</button>
+                <p id="single-account" hidden>
+                  Personal avoids weekly reconnection. Google permanently limits the project to its creator’s
+                  account. If you don’t see Personal in Google, choose External here.
+                </p>
+                <button id="new-script" class="solid">New project <span aria-hidden="true">→</span></button>
+                <button id="existing" class="bare">Use an existing project</button>
               </div>
-              <div id="paging-active" hidden>
-                <p role="status" id="paging-status"></p>
-                <ol>
+              <div id="project-input" hidden>
+                <label
+                  >Google Cloud project ID
+                  <input
+                    id="project"
+                    form="google-form"
+                    required
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
+                    placeholder="mail-relay-…"
+                    maxlength="30"
+                  />
+                </label>
+                <p class="small">
+                  Use the ID from Google Cloud, including any hyphens. Keep this same project for all steps.
+                </p>
+                <div id="setup-actions"><button id="show-script" class="solid">Resume setup</button></div>
+              </div>
+              <div id="review" hidden>
+                <p id="script-target"></p>
+                <ol class="directions" id="script-work">
                   <li>
-                    In the test Exchange account, open <b>Paging Test</b>. If missing, refresh its Inbox and
-                    check the mailbox list again. Turn off the Unread filter.
+                    Copy the setup script. It enables Gmail and sets up push in Google Cloud. It won’t link a
+                    billing account.
+                    <details>
+                      <summary>Review script</summary>
+                      <pre id="script"></pre>
+                    </details>
+                    <button id="copy-script" class="solid">Copy for Cloud Shell</button>
                   </li>
                   <li>
-                    When the list appears, wait 20 seconds without touching it. Pull down once at the top,
-                    wait five seconds, then scroll slowly until you see the last number. Expect
-                    <b>036</b> before pulling up.
+                    Open
+                    <a href="https://shell.cloud.google.com/" target="_blank" rel="noopener noreferrer"
+                      >Google Cloud Shell
+                    </a>
+                    as the project owner. Paste the whole block, press Return and authorize Google if asked.
                   </li>
                   <li>
-                    Pull up past the end once. Wait five seconds, scroll to the new bottom and note the last
-                    number. Repeat twice. Look for <b>048 → 060 → 072</b>.
-                  </li>
-                  <li>
-                    Return here. Refresh and copy the paging results. Include the numbers you actually saw.
+                    Return here when you see <b>Test event sent</b>. A new project can take several minutes.
                   </li>
                 </ol>
+                <div class="check-line">
+                  <span id="probe-note" role="status">Waiting for a signed test event…</span
+                  ><button id="check-project">Check now</button>
+                </div>
+                <details id="setup-help">
+                  <summary>Setup interrupted or no event?</summary>
+                  <p>
+                    Once Google creates the project, retry with <b>Resume setup</b>. Check that you’re signed
+                    in as its owner. If project creation failed, start again with a new ID.
+                  </p>
+                  <button id="retry-project">Resume setup</button>
+                  <p>
+                    If Google blocks push, enable the Gmail API in this project. The relay can check every 15
+                    minutes instead. Changing the delivery method later requires disconnecting your accounts.
+                  </p>
+                  <button id="polling">Continue with polling</button>
+                </details>
+              </div>
+              <div id="client-panel" hidden>
+                <p class="success-note" id="project-result"></p>
+                <p id="personal-resume" hidden></p>
+                <div id="personal-client" hidden>
+                  <p>
+                    Copy the redirect URI below. Open
+                    <a
+                      href="https://console.cloud.google.com/auth/overview/personal"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >Google Personal setup
+                    </a>
+                    and create a dedicated project. Choose <b>Web application</b> and paste the URI into
+                    <b>Authorized redirect URIs</b>. Download the client JSON while the secret is visible.
+                  </p>
+                </div>
+                <div id="external-client" hidden>
+                  <ol class="directions">
+                    <li>
+                      Open
+                      <a id="auth-project" target="_blank" rel="noopener noreferrer">Google Auth Platform </a>
+                      for <b id="auth-id"></b>. Select <b>Get started</b>, name the app Mail Relay and add
+                      your contact email.
+                    </li>
+                    <li>
+                      Choose <b>External</b>. Under <b>Audience</b>, add your Gmail addresses as test users.
+                      Under <b>Data Access</b>, add
+                      <code>https://www.googleapis.com/auth/gmail.readonly</code>.
+                    </li>
+                    <li>
+                      Under <b>Clients</b>, create a <b>Web application</b>. Paste the URI below into
+                      <b>Authorized redirect URIs</b>. Download the JSON while the secret is visible.
+                    </li>
+                  </ol>
+                </div>
+                <div id="web-client">
+                  <div class="copy-field">
+                    <div>
+                      <b>Authorized redirect URI</b><br /><code id="redirect-uri"
+                        >__RELAY_ORIGIN__/oauth/google/callback</code
+                      >
+                    </div>
+                    <button id="copy-uri">Copy redirect URI</button>
+                  </div>
+                  <label
+                    >Import web client JSON<input
+                      form="google-form"
+                      id="client-file"
+                      type="file"
+                      accept=".json,application/json"
+                  /></label>
+                  <p class="small" id="client-status" role="status" hidden></p>
+                </div>
+              </div>
+              <form id="google-form" autocomplete="off" novalidate hidden>
+                <details id="manual-client">
+                  <summary>Enter client details manually</summary>
+                  <label
+                    >OAuth client ID<input
+                      id="client"
+                      required
+                      autocapitalize="none"
+                      spellcheck="false"
+                      placeholder="…apps.googleusercontent.com"
+                  /></label>
+                  <label
+                    >OAuth client secret<input id="secret" type="password" required autocomplete="off"
+                  /></label>
+                </details>
+                <p class="small" id="save-hint"></p>
+                <button class="solid" id="save-google">Save Google configuration</button>
+              </form>
+              <div class="step-bottom">
+                <button class="bare" id="back-config">← Change setup</button>
+                <button id="cancel-config" class="bare" hidden>Keep saved project</button>
+              </div>
+            </section>
+            <section class="card pad panel" id="authorize" hidden>
+              <div class="kicker">Google authorization</div>
+              <h2>Connect your Gmail account</h2>
+              <p id="connection-project"></p>
+              <p>
+                Sign in at Google and allow read-only access to email and attachments. Sending and changes to
+                Gmail stay off until you enable them.
+              </p>
+              <p class="small">
+                For a Personal project, use its creator’s account. For External, choose an address listed
+                under test users.
+              </p>
+              <div id="connect-home"></div>
+              <button class="bare" id="edit-google">Change Google setup</button>
+            </section>
+            <div id="device-step"></div>
+          </div>
+        </div>
+        <details id="account-tools" hidden>
+          <summary>Mailbox settings and troubleshooting</summary>
+        </details>
+        <div id="mail-home"></div>
+        <div id="overview">
+          <div id="accounts"></div>
+          <div class="spread" id="project-footer">
+            <span class="small" id="google-state"></span> <button id="connect" hidden>Connect Gmail</button>
+          </div>
+        </div>
+        <div id="device-home">
+          <section class="card pad" id="access">
+            <div class="spread">
+              <h2 id="access-title">Devices</h2>
+              <button id="add-device"><span aria-hidden="true">＋</span> Add device</button>
+            </div>
+            <div id="new-device">
+              <p id="gmail-ready" class="small" role="status" hidden></p>
+              <p id="device-help"></p>
+              <form id="issue" class="rowform">
+                <label>Mailbox<select id="box"></select></label>
+                <label
+                  >Device name<input
+                    id="device"
+                    required
+                    maxlength="48"
+                    placeholder="My iPhone"
+                    autocomplete="off"
+                /></label>
+                <button class="solid">Create app password</button>
+              </form>
+            </div>
+            <div id="devices"></div>
+            <div id="check-home">
+              <section id="check-device" hidden>
+                <div class="spread">
+                  <h3 id="checking-label">Check push</h3>
+                  <button id="check-now">Check now</button>
+                </div>
+                <div id="checking-mailbox" class="small"></div>
+                <ul id="milestones"></ul>
+                <p id="check-result" role="status"></p>
+                <p class="small" id="alert-note">
+                  On iPhone, open Settings → Apps → Mail → Notifications → Customize Notifications. Select
+                  this account and enable Alerts. Only your phone can confirm the alert appeared.
+                </p>
+                <button type="button" id="finish-setup" hidden>Done</button>
+              </section>
+            </div>
+          </section>
+        </div>
+        <details id="experiments">
+          <summary>Optional tests · Test inbox and paging</summary>
+          <p>These tools use a separate test mailbox. They never send mail to Gmail.</p>
+          <section id="scroll-test" class="card pad panel">
+            <div class="spread">
+              <h2>Scroll test</h2>
+              <span class="badge" id="scroll-state">Test inbox</span>
+            </div>
+            <div id="scroll-empty" hidden>
+              <p>
+                Pair a Test inbox login first. If you already added it, open its Inbox on your phone, then
+                refresh this page.
+              </p>
+              <button id="scroll-setup">Set up Test inbox</button>
+            </div>
+            <div id="scroll-launch" hidden>
+              <p>
+                Check how Apple Mail loads older messages. This adds a separate read-only folder with 120
+                numbered messages to the selected Test inbox login. Gmail is unaffected.
+              </p>
+              <p class="small">
+                For all 120, set Mail Days to Sync to 1 Week or longer on this test account if that option is
+                available.
+              </p>
+              <div class="rowform">
+                <label>Paired test phone<select id="scroll-phone"></select></label>
+                <button class="solid" id="scroll-start">Start scroll test</button>
+              </div>
+            </div>
+            <div id="scroll-live" hidden>
+              <section class="hint" id="paging" hidden>
+                <h3>Paging Test</h3>
+                <div id="paging-setup">
+                  <p>
+                    Try loading older mail in a separate synthetic folder. Keep Mail Days to Sync at
+                    <b>3 Days</b>. The first 36 items are visible immediately. Each matching pair of requests
+                    can add 12, up to 72.
+                  </p>
+                  <button class="solid" id="paging-start">Start paging test</button>
+                </div>
+                <div id="paging-active" hidden>
+                  <p role="status" id="paging-status"></p>
+                  <ol>
+                    <li>
+                      In the test Exchange account, open <b>Paging Test</b>. If missing, refresh its Inbox and
+                      check the mailbox list again. Turn off the Unread filter.
+                    </li>
+                    <li>
+                      When the list appears, wait 20 seconds without touching it. Pull down once at the top,
+                      wait five seconds, then scroll slowly until you see the last number. Expect
+                      <b>036</b> before pulling up.
+                    </li>
+                    <li>
+                      Pull up past the end once. Wait five seconds, scroll to the new bottom and note the last
+                      number. Repeat twice. Look for <b>048 → 060 → 072</b>.
+                    </li>
+                    <li>
+                      Return here. Refresh and copy the paging results. Include the numbers you actually saw.
+                    </li>
+                  </ol>
+                  <p class="small">
+                    The experiment runs for five minutes after the initial load. Background activity can also
+                    generate pairs. Your other test folder stays intact.
+                  </p>
+                  <div class="mail-actions">
+                    <button class="solid" id="paging-read">Refresh paging results</button>
+                    <button id="paging-copy">Copy paging results</button>
+                    <button class="bare" id="paging-stop">End paging test</button>
+                  </div>
+                  <details id="paging-details">
+                    <summary>Paging timeline</summary>
+                    <pre id="paging-report"></pre>
+                  </details>
+                </div>
+              </section>
+              <div id="scroll-original">
+                <p id="scroll-status" role="status"></p>
+                <div id="comparison" class="hint" hidden>
+                  <h3>Compare refreshes</h3>
+                  <p id="round-note" role="status"></p>
+                  <div class="mail-actions">
+                    <button id="round-top" class="solid">Record top pulls</button>
+                    <button id="round-bottom" class="solid" hidden>Record bottom pulls</button>
+                    <button id="round-finish" class="solid" hidden>Finish comparison</button>
+                    <button id="round-copy" class="solid" hidden>Copy comparison</button>
+                  </div>
+                  <details id="round-details" hidden>
+                    <summary>Comparison report</summary>
+                    <pre id="round-report"></pre>
+                  </details>
+                </div>
+                <ol id="scroll-steps">
+                  <li>
+                    In Mail, open <b>Mailboxes → your test account → Scroll Test</b>. Refresh its Inbox if the
+                    folder is missing.
+                  </li>
+                  <li>
+                    Once numbers appear, keep the screen awake and the list untouched for <b>60 seconds</b>.
+                    Leave messages closed.
+                  </li>
+                  <li>
+                    Scroll to the oldest message. Pause 15 seconds, scroll to the end again and note the
+                    highest number you see.
+                  </li>
+                  <li>
+                    Return here and tap <b>Refresh results</b>, then <b>Copy results</b>. Include your highest
+                    number separately.
+                  </li>
+                </ol>
+                <div class="scroll-stats">
+                  <div><strong id="scroll-minute">–</strong>First 60 seconds</div>
+                  <div><strong id="scroll-high">–</strong>Furthest sent</div>
+                  <div><strong id="scroll-bodies">–</strong>Body fetches</div>
+                </div>
                 <p class="small">
-                  The experiment runs for five minutes after the initial load. Background activity can also
-                  generate pairs. Your other test folder stays intact.
+                  Counts show server replies. Timing starts on the first page, which Mail may request before
+                  you open the folder. The relay cannot see your gestures.
                 </p>
                 <div class="mail-actions">
-                  <button class="solid" id="paging-read">Refresh paging results</button>
-                  <button id="paging-copy">Copy paging results</button>
-                  <button class="bare" id="paging-stop">End paging test</button>
+                  <button class="solid" id="scroll-read">Refresh results</button>
+                  <button id="scroll-copy">Copy results</button>
+                  <button class="bare" id="scroll-stop">End test</button>
                 </div>
-                <details id="paging-details">
-                  <summary>Paging timeline</summary>
-                  <pre id="paging-report"></pre>
+                <details id="scroll-details">
+                  <summary>Request timeline</summary>
+                  <pre id="scroll-report"></pre>
                 </details>
               </div>
-            </section>
-            <div id="scroll-original">
-              <p id="scroll-status" role="status"></p>
-              <div id="comparison" class="hint" hidden>
-                <h3>Compare refreshes</h3>
-                <p id="round-note" role="status"></p>
-                <div class="mail-actions">
-                  <button id="round-top" class="solid">Record top pulls</button>
-                  <button id="round-bottom" class="solid" hidden>Record bottom pulls</button>
-                  <button id="round-finish" class="solid" hidden>Finish comparison</button>
-                  <button id="round-copy" class="solid" hidden>Copy comparison</button>
+            </div>
+          </section>
+          <div id="scheduled" hidden class="spread hint">
+            <div id="job"></div>
+            <button id="cancel">Cancel</button>
+          </div>
+          <div class="grid">
+            <div class="stack">
+              <form class="card" id="composer">
+                <div class="pad">
+                  <h2 class="heading">
+                    <svg><use href="#write" /></svg>New test message
+                  </h2>
+                  <label for="subject">Subject</label
+                  ><input id="subject" required maxlength="100" value="Mail Relay attachment test" />
+                  <label for="body">Message</label
+                  ><textarea id="body" rows="4" maxlength="1200">
+Open the attached PDF in Mail. Look for three colored dots and the code RELAY-314.</textarea
+                  >
+                  <div class="fields">
+                    <div>
+                      <label for="file"
+                        ><svg><use href="#clip" /></svg>Attachment</label
+                      ><select id="file">
+                        <option value="none">None</option>
+                        <option value="pdf" selected>PDF · 2.6 KiB</option>
+                        <option value="txt">Text file · 1 KiB</option>
+                        <option value="small">Binary · 1 MiB</option>
+                        <option value="large">Binary · 10 MiB</option>
+                        <option value="stress">Binary · 25 MiB</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="delay"
+                        ><svg><use href="#time" /></svg>Delivery</label
+                      ><select id="delay">
+                        <option value="0">Right away</option>
+                        <option value="30" selected>In 30 seconds</option>
+                        <option value="90">In 90 seconds</option>
+                        <option value="600">In 10 minutes</option>
+                        <option value="1200">In 20 minutes</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
-                <details id="round-details" hidden>
-                  <summary>Comparison report</summary>
-                  <pre id="round-report"></pre>
-                </details>
-              </div>
-              <ol id="scroll-steps">
-                <li>
-                  In Mail, open <b>Mailboxes → your test account → Scroll Test</b>. Refresh its Inbox if the
-                  folder is missing.
-                </li>
-                <li>
-                  Once numbers appear, keep the screen awake and the list untouched for <b>60 seconds</b>.
-                  Leave messages closed.
-                </li>
-                <li>
-                  Scroll to the oldest message. Pause 15 seconds, scroll to the end again and note the highest
-                  number you see.
-                </li>
-                <li>
-                  Return here and tap <b>Refresh results</b>, then <b>Copy results</b>. Include your highest
-                  number separately.
-                </li>
-              </ol>
-              <div class="scroll-stats">
-                <div><strong id="scroll-minute">–</strong>First 60 seconds</div>
-                <div><strong id="scroll-high">–</strong>Furthest sent</div>
-                <div><strong id="scroll-bodies">–</strong>Body fetches</div>
-              </div>
+                <div class="spread send">
+                  <span class="small">Only this test inbox receives mail.</span
+                  ><button class="solid">
+                    <svg><use href="#plane" /></svg><span id="submitlabel">Schedule test</span>
+                  </button>
+                </div>
+              </form>
+              <section class="card">
+                <div class="spread listhead">
+                  <h2 class="heading">
+                    <svg><use href="#mail" /></svg>Test inbox
+                  </h2>
+                  <span id="count" class="small"></span>
+                </div>
+                <div class="log" id="messages"></div>
+              </section>
+            </div>
+            <div class="stack">
+              <section class="card pad">
+                <div class="spread">
+                  <h2 class="heading">
+                    <svg><use href="#phone" /></svg>Test push status
+                  </h2>
+                  <span class="badge" id="badge">Idle</span>
+                </div>
+                <p id="context"></p>
+                <div class="hint">
+                  Schedule a test, then lock your iPhone. Refresh after the notification to check for a Ping
+                  followed by Sync.
+                </div>
+              </section>
+              <section class="card">
+                <div class="spread listhead">
+                  <h2 class="heading">
+                    <svg><use href="#pulse" /></svg>Test activity
+                  </h2>
+                  <small id="updated"></small>
+                </div>
+                <div class="log" id="events"></div>
+              </section>
               <p class="small">
-                Counts show server replies. Timing starts on the first page, which Mail may request before you
-                open the folder. The relay cannot see your gestures.
+                Activity refreshes on demand so the mailbox can hibernate between requests. Times use your
+                local clock.
               </p>
-              <div class="mail-actions">
-                <button class="solid" id="scroll-read">Refresh results</button>
-                <button id="scroll-copy">Copy results</button>
-                <button class="bare" id="scroll-stop">End test</button>
-              </div>
-              <details id="scroll-details">
-                <summary>Request timeline</summary>
-                <pre id="scroll-report"></pre>
-              </details>
             </div>
           </div>
-        </section>
-        <div id="scheduled" hidden class="spread hint">
-          <div id="job"></div>
-          <button id="cancel">Cancel</button>
-        </div>
-        <div class="grid">
-          <div class="stack">
-            <form class="card" id="composer">
-              <div class="pad">
-                <h2 class="heading">
-                  <svg><use href="#write" /></svg>New test message
-                </h2>
-                <label for="subject">Subject</label
-                ><input id="subject" required maxlength="100" value="Mail Relay attachment test" />
-                <label for="body">Message</label
-                ><textarea id="body" rows="4" maxlength="1200">
-Open the attached PDF in Mail. Look for three colored dots and the code RELAY-314.</textarea
-                >
-                <div class="fields">
-                  <div>
-                    <label for="file"
-                      ><svg><use href="#clip" /></svg>Attachment</label
-                    ><select id="file">
-                      <option value="none">None</option>
-                      <option value="pdf" selected>PDF · 2.6 KiB</option>
-                      <option value="txt">Text file · 1 KiB</option>
-                      <option value="small">Binary · 1 MiB</option>
-                      <option value="large">Binary · 10 MiB</option>
-                      <option value="stress">Binary · 25 MiB</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label for="delay"
-                      ><svg><use href="#time" /></svg>Delivery</label
-                    ><select id="delay">
-                      <option value="0">Right away</option>
-                      <option value="30" selected>In 30 seconds</option>
-                      <option value="90">In 90 seconds</option>
-                      <option value="600">In 10 minutes</option>
-                      <option value="1200">In 20 minutes</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-              <div class="spread send">
-                <span class="small">Only this test inbox receives mail.</span
-                ><button class="solid">
-                  <svg><use href="#plane" /></svg><span id="submitlabel">Schedule test</span>
-                </button>
-              </div>
-            </form>
-            <section class="card">
-              <div class="spread listhead">
-                <h2 class="heading">
-                  <svg><use href="#mail" /></svg>Test inbox
-                </h2>
-                <span id="count" class="small"></span>
-              </div>
-              <div class="log" id="messages"></div>
-            </section>
-          </div>
-          <div class="stack">
-            <section class="card pad">
-              <div class="spread">
-                <h2 class="heading">
-                  <svg><use href="#phone" /></svg>Test push status
-                </h2>
-                <span class="badge" id="badge">Idle</span>
-              </div>
-              <p id="context"></p>
-              <div class="hint">
-                Schedule a test, then lock your iPhone. Refresh after the notification to check for a Ping
-                followed by Sync.
-              </div>
-            </section>
-            <section class="card">
-              <div class="spread listhead">
-                <h2 class="heading">
-                  <svg><use href="#pulse" /></svg>Test activity
-                </h2>
-                <small id="updated"></small>
-              </div>
-              <div class="log" id="events"></div>
-            </section>
-            <p class="small">
-              Activity refreshes on demand so the mailbox can hibernate between requests. Times use your local
-              clock.
-            </p>
-          </div>
-        </div>
         </details>
       </main>
     </div>
@@ -1341,7 +1983,9 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         <h2 id="setupTitle">Connect Apple Mail</h2>
         <button class="bare" id="close" aria-label="Close">✕</button>
       </div>
-      <p id="login-help">Select your mailbox and create an app password under Mail app access.</p>
+      <p id="login-help">
+        Choose Add device to create an app password. Use a separate login for each mailbox and device.
+      </p>
       <div id="login-values" hidden>
         <div class="spread">
           <span>Username</span><button class="bare" id="copy-user" aria-label="Copy username">Copy</button>
@@ -1351,7 +1995,9 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
           <span>Password</span><button class="bare" id="copy" aria-label="Copy password">Copy</button>
         </div>
         <code id="password" dir="ltr"></code>
-        <p>Enter all 16 characters without spaces. This password is shown only once.</p>
+        <p>
+          Enter all 16 characters without spaces. This password is shown only once. Sign in within 15 minutes.
+        </p>
         <p role="status" id="copy-status" hidden></p>
       </div>
       <dl>
@@ -1363,7 +2009,9 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         <dd>Leave blank</dd>
       </dl>
       <ol>
-        <li>Open <b>Settings → Apps → Mail → Mail Accounts → Add Account → Microsoft Exchange</b>.</li>
+        <li>
+          On iPhone, open <b>Settings → Apps → Mail → Mail Accounts → Add Account → Microsoft Exchange</b>.
+        </li>
         <li>
           Choose <b>Configure Manually</b>. Use the login above, keep SSL on and enable only <b>Mail</b>.
         </li>
@@ -1376,6 +2024,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         Keep the password private. Sending is off by default. Cancel if prompted to install a profile or
         accept device management.
       </div>
+      <div id="dialog-check"></div>
     </dialog>
     <div hidden role="status" id="notice"></div>
     <script nonce="__NONCE__">
@@ -1387,6 +2036,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
       window.addEventListener('hashchange', () => {
         if (location.hash.startsWith('#setup=')) location.reload()
       })
+      $('host').textContent = location.hostname
       const clock = (t) =>
         new Date(t).toLocaleTimeString([], {
           hour: '2-digit',
@@ -1410,13 +2060,23 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         $('login-help').hidden = false
         $('login-values').hidden = true
       }
-      $('instructions').onclose = clearLogin
+      $('instructions').onclose = () => {
+        clearLogin()
+        $('check-home').append($('check-device'))
+        if (watching && !$('app').hidden) $('check-device').scrollIntoView({ block: 'nearest' })
+      }
       clearLogin()
       function lock() {
+        refreshId++
         clearTimeout(expiry)
-        $('google-form').reset()
-        resetReview()
+        stopDeviceCheck()
+        profile = null
+        editing = adding = loadedSetup = false
+        resetProject()
+        $('connection-project').textContent = ''
+        $('auth-id').textContent = ''
         $('accounts').replaceChildren()
+        $('account-tools').open = false
         $('google-state').textContent = ''
         $('connection-error').textContent = ''
         $('connection-error').hidden = true
@@ -1427,6 +2087,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         $('login').hidden = false
         $('devices').replaceChildren()
         $('box').replaceChildren()
+        $('gmail-ready').textContent = ''
         $('scroll-phone').replaceChildren()
         $('scroll-status').textContent = ''
         scrollResults(null)
@@ -1555,6 +2216,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
             if (!confirm('Disconnect ' + d.label + ' (' + d.user + ') from this mailbox?')) return
             try {
               await owner('revoke', { user: d.user })
+              if (watching?.user === d.user) stopDeviceCheck()
               await refresh()
             } catch (e) {
               toast(e.message, true)
@@ -1588,6 +2250,15 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
               }
             }
             actions.append(reload)
+          }
+          if (d.box !== 'demo' && d.state !== 'Expired') {
+            const check = document.createElement('button')
+            check.textContent = d.state === 'Connected' ? 'Check push' : 'Check setup'
+            check.onclick = () => {
+              trackDevice(d, !r.devices.some((x) => x.box !== 'demo' && x.state === 'Connected'))
+              $('check-device').scrollIntoView({ block: 'nearest' })
+            }
+            actions.prepend(check)
           }
           actions.append(button)
           row.append(description, actions)
@@ -1962,6 +2633,14 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
           ),
         ].join('\n')
       }
+      function showMailboxCheck() {
+        const option = $('box').selectedOptions[0]
+        const status = $('gmail-ready')
+        status.hidden = !option || option.value === 'demo' || $('journey').hidden
+        status.textContent = option?.dataset.status || 'Checking Gmail…'
+        status.classList.toggle('error', !!option?.dataset.problem)
+      }
+      $('box').onchange = showMailboxCheck
       function showLoginOptions() {
         const box = $('box')
         const demo = box.querySelector('option[value="demo"]')
@@ -1973,23 +2652,50 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         $('issue').hidden = !testing && box.options.length === 1
         $('device-help').textContent = $('issue').hidden
           ? 'Connect Gmail above to create a login for your mail app.'
-          : 'Choose a mailbox and set up each device within 15 minutes of creating its app password.'
+          : 'Name your device to get a separate Exchange login. Use the password within 15 minutes. It will only be shown once.'
       }
       $('experiments').ontoggle = async () => {
         if ($('app').hidden) return
         showLoginOptions()
+        layout()
         if ($('experiments').open) await refreshTests().catch((error) => toast(error.message, true))
       }
+      let refreshId = 0,
+        lastRefresh = 0
       async function refresh() {
-        const profile = await owner('list')
-        if (!profile) {
+        const id = ++refreshId
+        const firstVisit = !profile
+        const next = await owner('list')
+        if (id !== refreshId) return
+        if (!next) {
           lock()
           return prepare()
         }
-        showDevices(profile)
-        showGoogle(profile)
+        invitation = undefined
+        profile = next
+        lastRefresh = Date.now()
+        if (watching && !next.devices.some((d) => d.user === watching.user && d.box === watching.box))
+          stopDeviceCheck()
+        showDevices(next)
+        showGoogle(next)
         $('login').hidden = true
         $('app').hidden = false
+        layout()
+        if (!loadedSetup && !next.google) {
+          await resumeSetup()
+          if (id === refreshId) loadedSetup = true
+        } else if (projectStep === 'wait') await checkProject()
+        if (id !== refreshId) return
+        if (firstVisit && !watching) {
+          // A timestamp is enough to resume this tab without retaining credentials.
+          const when = Number(sessionStorage.getItem('verify'))
+          const real = next.devices.filter((d) => d.box !== 'demo' && d.state !== 'Expired')
+          const pending =
+            real.find((d) => d.created === when) ??
+            (!$('journey').hidden && real.find((d) => d.state === 'Waiting for setup'))
+          if (pending) trackDevice(pending, true)
+          else sessionStorage.removeItem('verify')
+        } else if (watching && !watching.busy) checkDevice()
         if ($('experiments').open) await refreshTests()
         else if (location.hash === '#scroll-test') $('experiments').open = true
       }
@@ -2067,26 +2773,30 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         }
       }
       function showGoogle(r) {
-        $('google-state').textContent = r.google
-          ? r.google + (r.accounts.length > 1 ? ' · Refresh to update the status below.' : '')
-          : 'No Google project connected.'
-        $('configure').hidden = r.accounts.length > 1
-        if (location.hash === '#resume' && !$('configure').hidden) {
-          $('configure').open = true
+        if (location.hash === '#resume' && r.accounts.length === 1) {
+          editing = true
           history.replaceState(null, '', '/')
         }
-        $('connect').hidden = !r.google
         $('connect').textContent = r.accounts.length > 1 ? 'Add or reconnect read-only' : 'Connect Gmail'
+        $('connect').className = r.accounts.length > 1 ? '' : 'solid'
         const expanded = new Set(
           [...$('accounts').querySelectorAll('details[open]')].map((x) => x.dataset.box),
         )
         $('accounts').replaceChildren()
         for (const a of r.accounts.slice(1)) {
           const row = document.createElement('article')
-          row.className = 'mail-account'
+          row.className = 'mail-account card'
           row.innerHTML =
-            '<strong></strong><div class="mail-links"><div>Google <span class="badge">Checking…</span></div><div>Apple Mail push <span class="badge">Checking…</span></div></div><div class="small"></div><p role="status"></p><div class="small counts"></div><div class="mail-actions"><button>Sync now</button><button hidden>Include older unread</button><button>Disconnect</button></div><details><summary>Recent activity</summary><div class="mail-actions activity-actions"><button type="button" disabled>Copy recent activity</button><span class="small"></span></div><textarea aria-label="Recent activity for manual copy" readonly hidden rows="5"></textarea><div class="log"></div></details><div class="recovery" hidden><div class="small"></div><button>Download unread list</button></div>'
-          row.querySelector('strong').textContent = a.email
+            '<strong></strong><div class="mail-links"><div>Gmail push <span class="badge">Checking…</span></div><div>Mail app <span class="badge">Checking…</span></div></div><div class="small"></div><p role="status"></p><div class="small counts"></div><div class="mail-actions"><button>Sync now</button><button hidden>Include older unread</button><button>Disconnect</button></div><details><summary>Recent activity</summary><div class="mail-actions activity-actions"><button type="button" disabled>Copy recent activity</button><span class="small"></span></div><textarea aria-label="Recent activity for manual copy" readonly hidden rows="5"></textarea><div class="log"></div></details><div class="recovery" hidden><div class="small"></div><button>Download unread list</button></div>'
+          const name = row.querySelector('strong')
+          name.textContent = a.email
+          const address = document.createElement('div')
+          address.className = 'address'
+          address.innerHTML =
+            '<span class="icon"><svg><use href="#mail" /></svg></span><div><div class="small"></div></div>'
+          address.lastElementChild.prepend(name)
+          row.prepend(address)
+          const overview = address.querySelector('.small')
           const [watch, push] = row.querySelectorAll('.badge')
           const [sync, older, remove] = row.querySelectorAll(':scope > .mail-actions > button')
           const download = row.querySelector('.recovery button')
@@ -2187,7 +2897,8 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
                       mode: 'push',
                       inboxPushOnly,
                     })
-                    if (result.pilot?.inboxPushOnly !== inboxPushOnly) throw Error('Refresh to check the push setting.')
+                    if (result.pilot?.inboxPushOnly !== inboxPushOnly)
+                      throw Error('Refresh to check the push setting.')
                     showPush(inboxPushOnly)
                     toast('Push setting saved for this phone.')
                   } catch (e) {
@@ -2224,7 +2935,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
               ? 'Preview blocks new Gmail actions. Use disposable messages to check swipe behavior in Recent activity.'
               : !p.ready
                 ? p.legacyInbox
-                  ? 'Inbox has not synced. Under Mail app access, choose Reload Inbox for this phone. Open the Exchange Inbox, pull down, then refresh this dashboard.'
+                  ? 'Inbox has not synced. Under Devices, choose Reload Inbox for this phone. Open the Exchange Inbox, pull down, then refresh this dashboard.'
                   : 'Open the Exchange Inbox, pull down, then refresh this dashboard.'
                 : !twoWay
                   ? 'Enable two-way sync above before granting more permissions.'
@@ -2313,9 +3024,12 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
               download.disabled = false
             }
           }
-          const stats = row.querySelector('.small')
-          const state = row.querySelector('p')
+          const stats = row.querySelector(':scope > .small')
+          stats.classList.add('diag-info')
+          const state = row.querySelector(':scope > p')
+          state.className = 'status-copy'
           const details = row.querySelector('details')
+          details.className = 'activity'
           const delivery = details.cloneNode(true)
           delivery.className = 'delivery'
           delivery.dataset.box = a.id + ':delivery'
@@ -2325,6 +3039,39 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
           details.dataset.box = a.id
           details.open = expanded.has(a.id)
           const paired = r.devices.some((d) => d.box === a.id && d.state === 'Connected')
+          function section(key, title, icon, ...elements) {
+            const panel = document.createElement('details')
+            panel.dataset.box = a.id + ':' + key
+            panel.className = 'group ' + key
+            panel.open = expanded.has(panel.dataset.box)
+            panel.innerHTML = '<summary><svg><use href="#' + icon + '" /></svg>' + title + '</summary>'
+            panel.append(...elements)
+            row.append(panel)
+            return panel
+          }
+          const actions = sync.parentElement
+          const add = document.createElement('button')
+          add.textContent = 'Add device'
+          add.hidden = paired
+          add.onclick = () => {
+            adding = true
+            $('box').value = a.id
+            layout()
+            $('device').focus()
+          }
+          row.append(add)
+          section('preferences', 'Mail settings', 'settings', mode, trial, older)
+          section('diagnostics', 'Activity & diagnostics', 'pulse', stats, counts, sync, details)
+          remove.className = 'danger'
+          section('manage', 'Backup & disconnect', 'lock', recovery, remove)
+          actions.remove()
+          const choice = [...$('box').options].find((o) => o.value === a.id)
+          const mailboxCheck = (text, problem) => {
+            if (!row.isConnected || !choice) return
+            choice.dataset.status = text
+            choice.dataset.problem = problem ? 'yes' : ''
+            showMailboxCheck()
+          }
           const health = async (path, data = {}) => {
             sync.disabled = older.disabled = toggle.disabled = renew.disabled = true
             state.textContent = 'Checking…'
@@ -2333,9 +3080,23 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
               renderMode(h)
               renderTrial(h)
               const active = h.expires > Date.now()
+              if (h.failed)
+                mailboxCheck(
+                  'Gmail check failed. Open Mailbox settings and troubleshooting below to retry.',
+                  true,
+                )
+              else if (r.push && !active)
+                mailboxCheck(
+                  'Gmail is connected but the watch is inactive. Open Mailbox settings and troubleshooting and try Sync now.',
+                  true,
+                )
+              else
+                mailboxCheck(
+                  active ? '✓ Gmail connected · Watch active' : 'Gmail connected · Checking every 15 minutes',
+                )
               watch.textContent = active ? 'Watch active' : 'Polling every 15 min'
               watch.classList.toggle('on', active)
-              push.textContent = h.listening ? 'Listening' : paired ? 'No open Ping' : 'Not paired'
+              push.textContent = h.listening ? 'Listening' : paired ? 'Not listening' : 'Not paired'
               push.classList.toggle('on', h.listening > 0)
               const at = (t) =>
                 new Date(t).toLocaleString(undefined, {
@@ -2350,16 +3111,22 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
               older.textContent = including ? 'Stop including older unread' : 'Include older unread'
               const range = h.paging
               const view = range ?? h
+              overview.textContent = [
+                view.unread === undefined ? '' : view.unread + ' unread synced',
+                phones.length + ' paired ' + (phones.length === 1 ? 'device' : 'devices'),
+              ]
+                .filter(Boolean)
+                .join(' · ')
               counts.textContent =
                 view.unread === undefined
                   ? 'Sync now to check unread status.'
                   : view.unread +
                     ' unread out of ' +
                     view.count +
-                    ' synced · ' +
-                    h.unreadTotal +
-                    (h.moreUnread ? '+' : '') +
-                    ' unread in Gmail Inbox. ' +
+                    ' synced' +
+                    (h.unreadTotal === undefined
+                      ? '. '
+                      : ' · ' + h.unreadTotal + (h.moreUnread ? '+' : '') + ' unread in Gmail Inbox. ') +
                     (including ? 'Includes older unread mail within the date range. ' : '')
               const summary = document.createElement('div')
               summary.className = 'small'
@@ -2393,7 +3160,8 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
                   panel.className = 'find-timing'
                   panel.dataset.box = a.id + ':timing'
                   panel.open = expanded.has(panel.dataset.box)
-                  panel.innerHTML = '<summary>Search timing</summary><div>Oldest first. Each row starts with a first-page request and compares it with the previous row.</div>'
+                  panel.innerHTML =
+                    '<summary>Search timing</summary><div>Oldest first. Each row starts with a first-page request and compares it with the previous row.</div>'
                   for (const line of lines) {
                     const item = document.createElement('p')
                     item.textContent = line
@@ -2411,7 +3179,8 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
                 }
               } else if (lastFind?.find) {
                 const quota = document.createElement('div')
-                quota.textContent = 'Search quota · ' + at(lastFind.time) + ' · ' + findEstimate(lastFind.find)
+                quota.textContent =
+                  'Search quota · ' + at(lastFind.time) + ' · ' + findEstimate(lastFind.find)
                 counts.append(quota)
               }
               saved = !!h.backup
@@ -2433,20 +3202,24 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
                 .filter(Boolean)
                 .join(' · ')
               state.textContent = h.failed
-                ? 'Gmail check failed. Try Sync now. If this continues, reconnect Gmail.'
-                : h.listening
-                  ? 'Waiting for changes on ' +
-                    h.listening +
-                    ' connection' +
-                    (h.listening === 1 ? '' : 's') +
-                    ' · ' +
-                    h.heartbeat +
-                    's heartbeat.'
-                  : paired
-                    ? 'Mail can pause push while syncing. Check recent activity, then refresh.'
-                    : 'Choose this address under Mail app access to set up your phone.'
+                ? 'Gmail check failed. Try Sync now under Activity, then reconnect if needed.'
+                : !paired
+                  ? 'Add a device to start receiving mail.'
+                  : !active
+                    ? r.push
+                      ? 'Gmail watch inactive. The relay is checking every 15 minutes. Try Sync now under Activity.'
+                      : 'Polling is enabled. The relay checks Gmail every 15 minutes.'
+                    : !h.listening
+                      ? 'Mail is not listening right now. It may be syncing. Use Check push under Devices if this continues.'
+                      : !h.notified
+                        ? 'Mail is listening. Waiting for a signed Gmail update.'
+                        : 'Last Gmail push ' +
+                          at(h.notified) +
+                          (h.lastSync ? ' · Mail synced ' + at(h.lastSync) : '')
+              if (h.listening && h.heartbeat)
+                stats.textContent += ' · ' + h.listening + ' listening · ' + h.heartbeat + 's heartbeat'
               renderActivity(
-                h.events.map((e) => e.find ? { ...e, note: e.note + ' · ' + findEstimate(e.find) } : e),
+                h.events.map((e) => (e.find ? { ...e, note: e.note + ' · ' + findEstimate(e.find) } : e)),
                 [search, timings, sendSummary(h.pilot), draftSummary(h.pilot)].filter(Boolean).join('\n'),
               )
               if (h.delivery) {
@@ -2456,6 +3229,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
               if (path === 'resync' && !h.failed)
                 toast('Gmail checked. Pull down in the Exchange Inbox to sync Mail.')
             } catch (e) {
+              mailboxCheck('Unable to check Gmail. Refresh to try again.', true)
               for (const b of [watch, push]) {
                 b.textContent = 'Unknown'
                 b.classList.remove('on')
@@ -2478,6 +3252,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
               return
             try {
               await owner('disconnect', { box: a.id })
+              if (watching?.box === a.id) stopDeviceCheck()
               await refresh()
             } catch (e) {
               toast(e.message, true)
@@ -2494,103 +3269,273 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         $('connection-error').hidden = !reason
         if (location.hash === '#connected' || failed) {
           history.replaceState(null, '', '/')
-          if (!failed) toast('Gmail connected. Check read status below, then refresh the Inbox in Mail.')
+          if (!failed) toast('Gmail connected.')
         }
       }
+      // A first deployment can resume with just a project ID. Never persist
+      // client credentials or a one-time app password in the browser.
+      let profile,
+        projectStep = 'choose',
+        editing = false,
+        projectTimer,
+        projectRun = 0
+      let deliveryMode = '',
+        watching,
+        deviceTimer,
+        adding = false,
+        loadedSetup = false
+      const validProject = (id) => /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(id)
+      const projectId = () => $('project').value.trim()
+      const personal = () => $('audience').value === 'personal'
+      function progress(step) {
+        const items = [...$('steps').children]
+        $('steps').lastElementChild.lastChild.textContent =
+          profile.google && !profile.push ? 'Check delivery' : 'Check push'
+        $('step-count').textContent = 'Step ' + step + ' of 5 · ' + items[step - 1].textContent.trim()
+        for (const [index, item] of items.entries()) {
+          item.classList.toggle('done', index < step - 1)
+          if (index === step - 1) item.setAttribute('aria-current', 'step')
+          else item.removeAttribute('aria-current')
+        }
+      }
+      function layout() {
+        const accounts = profile.accounts.slice(1)
+        const real = profile.devices.filter((d) => d.box !== 'demo')
+        const paired = real.some((d) => d.state === 'Connected')
+        const pending = real.find((d) => d.state === 'Waiting for setup')
+        const guiding = !paired || !!watching?.guided
+        const configure = !accounts.length && (!profile.google || editing)
+        const authorize = !accounts.length && !configure
+        const testing = $('experiments').open
+        $('page-title').textContent = guiding ? 'Set up Mail Relay' : 'Mailboxes'
+        $('subtitle').textContent = guiding
+          ? 'Get Gmail push in your preferred mail app.'
+          : 'Last checked at ' + clock(lastRefresh)
+        $('journey').hidden = !guiding
+        $('account-tools').hidden = !guiding || !accounts.length
+        $('overview').hidden = !accounts.length
+        const home = $(guiding ? 'account-tools' : 'mail-home')
+        if ($('overview').parentElement !== home) home.append($('overview'))
+        $('configure').hidden = !configure
+        $('authorize').hidden = !authorize
+        $('edit-google').hidden = !profile.google
+        $('connection-project').textContent =
+          'Project ' +
+          profile.google +
+          (profile.push ? ' is configured for push.' : ' is set to check every 15 minutes.')
+        $('cancel-config').hidden = !profile.google
+        const connectHome = $(authorize ? 'connect-home' : 'project-footer')
+        if ($('connect').parentElement !== connectHome) connectHome.append($('connect'))
+        $('connect').hidden = !profile.google || configure
+        $('setup').hidden = !accounts.length && !testing
+        $('access').hidden = !accounts.length && !testing
+        const accessHome = $(guiding && accounts.length ? 'device-step' : 'device-home')
+        if ($('access').parentElement !== accessHome) accessHome.append($('access'))
+        const entering = guiding && accounts.length && !watching && !pending
+        $('devices').hidden = !!watching && !testing
+        $('add-device').hidden = entering || !accounts.length || !!watching
+        $('add-device').textContent = adding ? 'Cancel' : '+ Add device'
+        $('new-device').hidden = !testing && !entering && !adding
+        $('access-title').textContent =
+          guiding && accounts.length
+            ? watching || pending
+              ? 'Verify your mail app'
+              : 'Add your mail app'
+            : 'Devices'
+        if (guiding) progress(configure ? 2 : authorize ? 3 : watching?.paired ? 5 : 4)
+        showMailboxCheck()
+        $('google-state').textContent = profile.google ? 'Google project · ' + profile.google : ''
+      }
+      function projectView(step) {
+        projectStep = step
+        const waiting = step === 'wait'
+        const client = step === 'client' || step === 'personal'
+        const titles = {
+          choose: 'Choose your Google setup',
+          resume: 'Use an existing project',
+          wait: 'Run the setup script',
+          client: 'Add your Google web client',
+          personal: 'Create a personal project',
+        }
+        $('config-title').textContent = titles[step]
+        $('stage-label').textContent = waiting
+          ? 'Google Cloud Shell'
+          : client
+            ? 'Google Auth Platform'
+            : 'Google Cloud'
+        $('choose').hidden = step !== 'choose'
+        $('project-input').hidden = step !== 'resume' && !(step === 'personal' && $('manual-client').open)
+        $('setup-actions').hidden = step === 'personal'
+        $('review').hidden = !waiting
+        $('client-panel').hidden = !client
+        $('google-form').hidden = !client
+        $('external-client').hidden = !client || personal()
+        $('personal-client').hidden = step !== 'personal'
+        $('personal-resume').hidden = step !== 'client' || !personal()
+        $('personal-resume').textContent = $('secret').value
+          ? 'Your web client details are ready. Save them to continue.'
+          : 'Import the web client JSON you downloaded for this project, or enter its details manually.'
+        $('single-account').hidden = !personal()
+        $('multiple-accounts').hidden = personal()
+        $('new-script').textContent = personal() ? 'Set up Personal →' : 'New project →'
+        $('existing').hidden = personal()
+        $('back-config').hidden = step === 'choose'
+        $('project-result').hidden = !deliveryMode
+        $('project-result').textContent =
+          deliveryMode === 'push'
+            ? '✓ Signed test event received for ' + projectId()
+            : 'Polling selected · Checks every 15 minutes'
+        $('save-hint').textContent =
+          step === 'personal'
+            ? 'Import your file to prepare the push check, or enter the project ID and client details manually.'
+            : 'Only the project ID and client credentials are saved. The relay encrypts the secret.'
+        $('save-google').textContent =
+          step === 'personal' ? 'Prepare push check' : 'Save Google configuration'
+        $('auth-id').textContent = projectId()
+        $('auth-project').href =
+          'https://console.cloud.google.com/auth/overview?project=' + encodeURIComponent(projectId())
+      }
       function resetReview() {
+        clearTimeout(projectTimer)
+        projectRun++
+        deliveryMode = ''
         $('script').textContent = ''
         $('script-target').textContent = ''
-        $('review').hidden = true
+        $('script').parentElement.open = false
+        $('client-status').hidden = true
+        $('manual-client').open = false
+        $('setup-help').open = false
         $('copy-script').textContent = 'Copy for Cloud Shell'
-        const project = $('project').value.trim()
-        const valid = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)
-        const personal = $('audience').value === 'personal'
-        $('single-account').hidden = !personal
-        $('multiple-accounts').hidden = personal
-        $('external-client').hidden = personal
-        $(personal ? 'personal-client' : 'external-client').append($('web-client'))
-        $('new-script').hidden = personal || !!project
-        $('show-script').hidden = !project
-        $('auth-links').hidden = !valid
-        $('auth-id').textContent = valid ? project : ''
-        $('auth-project').href = valid
-          ? 'https://console.cloud.google.com/auth/overview?project=' + project
-          : ''
-        if (!$('client').value) $('client-status').hidden = true
         $('copy-uri').textContent = 'Copy redirect URI'
-        $('push').checked = false
+        projectView('choose')
+      }
+      function resetProject() {
+        $('google-form').reset()
+        resetReview()
+      }
+      $('manual-client').ontoggle = () => {
+        if (projectStep === 'personal') $('project-input').hidden = !$('manual-client').open
       }
       $('audience').onchange = () => {
-        $('project').value = ''
-        $('project').oninput()
+        $('project').value = $('client').value = $('secret').value = ''
+        resetReview()
       }
       $('project').oninput = () => {
-        $('client').value = ''
-        $('secret').value = ''
-        resetReview()
+        $('client').value = $('secret').value = ''
+        $('client-status').hidden = true
       }
       bind('copy-uri', async () => {
         await navigator.clipboard.writeText($('redirect-uri').textContent)
         $('copy-uri').textContent = 'Copied'
       })
+      function validClient(client, secret) {
+        return (
+          typeof client === 'string' &&
+          /^\d+-[\w-]{5,110}\.apps\.googleusercontent\.com$/.test(client) &&
+          typeof secret === 'string' &&
+          /^[\w-]{16,256}$/.test(secret)
+        )
+      }
+      $('manual-client').oninput = () => {
+        $('client-status').hidden = true
+        $('personal-resume').hidden = true
+      }
       $('client-file').onchange = async () => {
         const input = $('client-file')
         const file = input.files[0]
-        const mode = $('audience').value
         if (!file) return
-        const project = $('project').value.trim()
+        const project = projectId(),
+          run = projectRun
         input.value = ''
-        $('client').value = ''
-        $('secret').value = ''
-        $('client-status').hidden = true
+        $('client').value = $('secret').value = ''
+        const status = $('client-status')
+        status.hidden = true
         try {
           if (file.size > 65536) throw Error()
           const web = JSON.parse(await file.text()).web
-          if ($('app').hidden || $('project').value.trim() !== project || mode !== $('audience').value) return
+          if (run !== projectRun || $('app').hidden || projectId() !== project) return
           if (
             typeof web?.project_id !== 'string' ||
-            !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(web.project_id) ||
-            (project ? web.project_id !== project : mode !== 'personal') ||
+            !validProject(web.project_id) ||
+            (project && web.project_id !== project) ||
             !Array.isArray(web.redirect_uris) ||
             !web.redirect_uris.includes($('redirect-uri').textContent) ||
-            typeof web.client_id !== 'string' ||
-            !web.client_id.endsWith('.apps.googleusercontent.com') ||
-            typeof web.client_secret !== 'string' ||
-            !web.client_secret
+            !validClient(web.client_id, web.client_secret)
           )
             throw Error()
-          if (!project) {
-            $('project').value = web.project_id
-            resetReview()
-          }
+          $('project').value = web.project_id
           $('client').value = web.client_id
           $('secret').value = web.client_secret
-          $('client-status').textContent =
-            'Project and redirect URI match. Save to store the encrypted secret.'
+          status.textContent = '✓ Project and redirect URI match.'
+          $('personal-resume').hidden = true
+          status.classList.remove('error')
         } catch {
-          $('client-status').textContent =
-            'Choose a Google web client JSON file with this project ID and redirect URI.'
+          if (run !== projectRun || $('app').hidden) return
+          status.classList.add('error')
+          status.textContent =
+            'Choose a Google web client JSON for this project. Check that the redirect URI matches exactly.'
         }
-        $('client-status').hidden = false
-        if (mode === 'personal' && !project && $('client').value)
+        status.hidden = false
+        if (projectStep === 'personal' && $('client').value)
           await reviewScript(false).catch((error) => toast(error.message, true))
       }
-      async function reviewScript(create) {
+      function useDelivery(mode) {
+        projectRun++
+        clearTimeout(projectTimer)
+        deliveryMode = mode
+        $('script').textContent = ''
+        projectView('client')
+        if ($('configure').getBoundingClientRect().top < 0) $('configure').scrollIntoView()
+      }
+      async function checkProject() {
+        clearTimeout(projectTimer)
+        if (projectStep !== 'wait' || $('app').hidden || document.hidden) return
+        const run = ++projectRun
+        try {
+          const status = await owner('project-status')
+          if (projectRun !== run) return
+          if (status.project !== projectId()) {
+            $('probe-note').textContent = 'The project changed in another tab. Reload to continue.'
+            return
+          }
+          if (status.verified) return useDelivery('push')
+          if (status.until <= Date.now()) {
+            $('probe-note').textContent = 'The check expired. Use Resume setup for a new script.'
+            $('setup-help').open = true
+            return
+          }
+          $('probe-note').textContent = 'Waiting for a signed test event…'
+        } catch (e) {
+          if (projectRun !== run) return
+          $('probe-note').textContent = 'Could not check the project. ' + e.message
+        }
+        projectTimer = setTimeout(checkProject, 6500)
+      }
+      async function reviewScript(create, resume) {
         const field = $('project')
-        if (create) {
-          if (field.value.trim()) throw Error('Clear the project ID first.')
+        if (create && !resume)
           field.value =
             'mail-relay-' +
             Array.from(crypto.getRandomValues(new Uint8Array(5)), (v) =>
               v.toString(16).padStart(2, '0'),
             ).join('')
-        }
-        const project = field.value.trim()
-        if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project))
-          throw Error('Enter the project ID from Cloud Shell.')
-        resetReview()
+        const project = projectId()
+        if (!validProject(project)) throw Error('Enter a valid Google Cloud project ID.')
+        const run = ++projectRun
+        clearTimeout(projectTimer)
         const { script } = await owner('setup-script')
-        if (field.value.trim() !== project || $('app').hidden) return
+        if (run !== projectRun || projectId() !== project || $('app').hidden) return
+        const { nonce } =
+          resume ??
+          (await owner('prepare-project', {
+            project,
+            create: create ? 'yes' : 'no',
+            mode: $('audience').value,
+          }))
+        if (run !== projectRun || projectId() !== project || $('app').hidden) return
+        if (!/^[\w-]{43}$/.test(nonce) || !script.includes('__RELAY_PROBE__'))
+          throw Error('Refresh to reload the setup script.')
+        $('script').parentElement.open = false
         $('script-target').textContent =
           (create ? 'Create a new project · ' : 'Resume existing project · ') + project
         $('script').textContent =
@@ -2598,37 +3543,203 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
           (create ? '--new ' : '') +
           project +
           " <<'MAIL_RELAY_SETUP'\n" +
-          script +
+          script.replace('__RELAY_PROBE__', nonce) +
           '\nMAIL_RELAY_SETUP\n'
-        $('review').hidden = false
+        $('copy-script').textContent = 'Copy for Cloud Shell'
+        $('setup-help').open = !!resume && create
+        $('probe-note').textContent = 'Waiting for a signed test event…'
+        projectView('wait')
+        if ($('configure').getBoundingClientRect().top < 0) $('configure').scrollIntoView()
+        projectTimer = setTimeout(checkProject, 6500)
+      }
+      async function resumeSetup() {
+        const run = projectRun
+        const s = await owner('project-status', { resume: 'yes' })
+        if (run !== projectRun || $('app').hidden || !s.project) return
+        $('project').value = s.project
+        $('audience').value = s.personal ? 'personal' : 'external'
+        if (s.verified) return useDelivery('push')
+        if (s.nonce) return reviewScript(s.create, s)
+        projectView('resume')
       }
       bind('show-script', () => reviewScript(false))
-      bind('new-script', () => reviewScript(true))
+      bind('existing', () => {
+        projectRun++
+        projectView('resume')
+      })
+      bind('new-script', () => {
+        if (!personal()) return reviewScript(true)
+        projectRun++
+        projectView('personal')
+      })
+      bind('retry-project', () => reviewScript(false))
+      bind('check-project', checkProject)
+      bind('polling', () => useDelivery('poll'))
+      bind('back-config', resetProject)
+      bind('edit-google', () => {
+        editing = true
+        resetProject()
+        layout()
+      })
+      bind('cancel-config', () => {
+        editing = false
+        resetProject()
+        layout()
+      })
       bind('copy-script', async () => {
-        await navigator.clipboard.writeText($('script').textContent)
-        $('copy-script').textContent = 'Copied'
+        try {
+          await navigator.clipboard.writeText($('script').textContent)
+          $('copy-script').textContent = 'Copied'
+        } catch {
+          $('script').parentElement.open = true
+          toast('Select and copy the script above.')
+        }
       })
       bind(
         'google-form',
         async () => {
+          if (
+            !validProject(projectId()) ||
+            !validClient($('client').value.trim(), $('secret').value.trim())
+          ) {
+            $('manual-client').open = true
+            throw Error('Import your Google web client JSON or check the project, client ID and secret.')
+          }
+          if (projectStep === 'personal') return reviewScript(false)
+          if (projectStep !== 'client' || !deliveryMode) throw Error('Complete Google setup first.')
           try {
             await owner('config', {
-              project: $('project').value.trim(),
+              project: projectId(),
               client: $('client').value.trim(),
               secret: $('secret').value.trim(),
-              push: $('push').checked ? 'yes' : 'no',
+              push: deliveryMode === 'push' ? 'yes' : 'no',
             })
-            $('google-form').reset()
-            resetReview()
-            $('configure').open = false
-            await refresh()
-            toast('Ready to connect Gmail.')
           } finally {
             $('secret').value = ''
+            $('client-status').hidden = true
+            $('personal-resume').hidden = true
           }
+          editing = false
+          resetProject()
+          await refresh()
+          toast('Ready to connect Gmail.')
         },
         true,
       )
+
+      function stopDeviceCheck() {
+        clearTimeout(deviceTimer)
+        watching = null
+        $('check-device').hidden = true
+        $('checking-label').textContent = ''
+        $('checking-mailbox').textContent = ''
+        $('check-result').textContent = ''
+        $('milestones').replaceChildren()
+        $('devices').hidden = false
+        $('check-home').append($('check-device'))
+      }
+      function trackDevice(d, guided) {
+        stopDeviceCheck()
+        if (guided && d.created) sessionStorage.setItem('verify', String(d.created))
+        watching = { box: d.box, user: d.user, guided, paired: d.state === 'Connected' }
+        $('checking-label').textContent = d.label
+        $('checking-mailbox').textContent = profile.accounts.find((a) => a.id === d.box)?.email || ''
+        $('check-device').hidden = false
+        $('finish-setup').hidden = false
+        $('finish-setup').classList.remove('solid')
+        $('finish-setup').textContent = 'Close checks'
+        if ($('instructions').open) $('dialog-check').append($('check-device'))
+        layout()
+        return checkDevice()
+      }
+      async function checkDevice() {
+        clearTimeout(deviceTimer)
+        const current = watching
+        if (!current || current.busy || document.hidden || $('app').hidden) return
+        current.busy = true
+        $('check-now').disabled = true
+        let repeat = true
+        try {
+          const h = await owner('device-status', { box: current.box, user: current.user })
+          if (current !== watching) return
+          const newlyPaired = !current.paired && h.paired
+          current.paired = h.paired
+          const push = profile.push
+          const active = h.expires > Date.now()
+          const checks = [
+            ['Exchange login', h.paired],
+            ['Inbox synced on this device', h.synced],
+            ...(push && h.paired
+              ? [
+                  ['Gmail watch active', active],
+                  ['Gmail push received', h.notified],
+                ]
+              : []),
+            ['Mail listening for changes', h.listening],
+          ]
+          $('milestones').replaceChildren(
+            ...checks.map(([label, complete]) => {
+              const li = document.createElement('li')
+              li.textContent = label
+              li.classList.toggle('done', !!complete)
+              li.setAttribute('aria-label', label + (complete ? ', confirmed' : ', pending'))
+              return li
+            }),
+          )
+          const ready = checks.every(([, ok]) => ok) && !h.failed
+          repeat = !(ready || h.expired)
+          $('finish-setup').classList.toggle('solid', ready)
+          $('finish-setup').textContent = ready ? 'Done' : 'Close checks'
+          $('check-result').textContent = h.expired
+            ? 'This unused login expired. Close checks, revoke it and create a new app password.'
+            : !h.paired
+              ? 'Waiting for the first Exchange sign-in. Use the app password within 15 minutes. Lost it? Close checks, revoke this login and create another.'
+              : h.failed
+                ? 'Gmail could not be reached. Try Sync now under Activity, or reconnect your Google account.'
+                : !h.synced
+                  ? 'Open this Exchange Inbox and pull down once to sync.'
+                  : push && !active
+                    ? 'Gmail has not accepted a watch. Check the project and topic, then try Sync now under Activity.'
+                    : !h.listening
+                      ? 'Mail may pause while syncing. Leave the app running in the background and check that Push is enabled.'
+                      : !push
+                        ? 'Mail is connected. Gmail is checked every 15 minutes because polling was selected.'
+                        : !h.notified
+                          ? 'Waiting for Gmail. Have a new message arrive in this Inbox, then check again.'
+                          : 'Gmail push reached this relay and Mail is listening. Lock your phone and check for an alert on the next new message.'
+          if (newlyPaired || (h.expired && !current.expired)) {
+            current.expired = !!h.expired
+            await refresh()
+          }
+        } catch (e) {
+          if (current === watching)
+            $('check-result').textContent = 'Could not check this device. ' + e.message
+        } finally {
+          current.busy = false
+          if (current === watching) {
+            $('check-now').disabled = false
+            if (repeat) deviceTimer = setTimeout(checkDevice, 6500)
+          }
+        }
+      }
+      bind('add-device', () => {
+        adding = !adding
+        layout()
+        if (adding) $('device').focus()
+      })
+      bind('check-now', checkDevice)
+      bind('finish-setup', async () => {
+        if ($('instructions').open) $('instructions').close()
+        sessionStorage.removeItem('verify')
+        stopDeviceCheck()
+        await refresh()
+      })
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          if (projectStep === 'wait') checkProject()
+          if (watching) checkDevice()
+        }
+      })
       async function startGoogle(data = {}) {
         const { url } = await owner('connect', data)
         if (new URL(url).origin !== 'https://accounts.google.com') throw Error('Unexpected redirect')
@@ -2639,7 +3750,12 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
       bind(
         'issue',
         async () => {
-          const d = await owner('issue', { box: $('box').value, label: $('device').value })
+          const box = $('box').value,
+            label = $('device').value.trim()
+          const d = await owner('issue', { box, label })
+          if ($('app').hidden) return
+          adding = false
+          stopDeviceCheck()
           $('email').textContent = d.email
           $('user').textContent = d.user
           // Use CSS for visual spacing so selection and copying keep the exact value.
@@ -2653,6 +3769,8 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
           $('login-help').hidden = true
           $('login-values').hidden = false
           $('instructions').showModal()
+          if (box !== 'demo')
+            trackDevice({ box, user: d.user, created: d.created, label }, !$('journey').hidden)
           $('device').value = ''
           await refresh()
         },
@@ -2676,6 +3794,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
       bind('refresh', refresh)
       bind('scroll-setup', async () => {
         $('box').value = 'demo'
+        layout()
         $('access').scrollIntoView({ block: 'center' })
         $('device').focus()
       })
@@ -2749,10 +3868,15 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         $('scroll-details').open = false
         toast('Test ended. Mail will remove the folder on its next sync.')
       })
-      bind('setup', () => $('instructions').showModal())
+      bind('setup', () => {
+        $('email').textContent =
+          profile.accounts.find((a) => a.id === $('box').value)?.email || 'Your Gmail address'
+        $('instructions').showModal()
+      })
       bind('close', () => $('instructions').close())
       bind('logout', async () => {
         await owner('logout')
+        sessionStorage.removeItem('verify')
         lock()
         await prepare()
       })

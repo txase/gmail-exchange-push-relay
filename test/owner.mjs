@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { encode, decode, sub, get, wbxml } from '../src/codec.ts'
+import { signedPush } from './google.mjs'
 import { scrolling } from './scroll.mjs'
 import { A, P } from '../src/mail.ts'
 export async function authorize(origin, enroll) {
@@ -68,16 +69,20 @@ export async function authorize(origin, enroll) {
       () => !document.querySelector('#app').hidden || document.querySelector('#notice').textContent,
     )
     if (await page.isHidden('#app')) throw Error(await page.locator('#notice').textContent())
-    await page.click('#configure summary')
+    await page.waitForSelector('#choose')
+    assert(await page.isHidden('#issue'))
     await page.click('#new-script')
-    await page.waitForSelector('#script')
+    await page.waitForSelector('#review')
     assert.match(await page.textContent('#script'), /^bash -s -- --new mail-relay-[a-f0-9]{10} <</)
+    await page.click('#back-config')
+    await page.click('#existing')
     await page.fill('#project', 'mail-relay-local')
     assert(await page.isHidden('#review'))
     assert(await page.isHidden('#new-script'))
     await page.click('#show-script')
-    await page.waitForSelector('#script')
+    await page.waitForSelector('#review')
     assert.match(await page.textContent('#script'), /^bash -s -- mail-relay-local <<'MAIL_RELAY_SETUP'/)
+    await page.click('#script-work summary')
     assert((await page.textContent('#script-target')).includes('Resume existing project'))
     assert(!(await page.textContent('#script')).includes('billing projects link'))
     const script = await page.textContent('#script')
@@ -90,7 +95,9 @@ export async function authorize(origin, enroll) {
       assert(overflow <= 1, 'Gmail console overflows at ' + width + ' px by ' + overflow)
     }
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.fill('#project', 'mail-relay-local')
+    await page.click('#setup-help summary')
+    await page.click('#polling')
+    await page.waitForSelector('#client-panel')
     assert.equal(
       await page.getAttribute('#auth-project', 'href'),
       'https://console.cloud.google.com/auth/overview?project=mail-relay-local',
@@ -115,7 +122,9 @@ export async function authorize(origin, enroll) {
     }
     assert.equal(await page.inputValue('#client'), web.client_id)
     console.log('PASS project-specific Google setup, redirect copy and checked web client import')
+    await page.click('#back-config')
     await page.selectOption('#audience', 'personal')
+    await page.click('#new-script')
     assert.equal(await page.inputValue('#secret'), '')
     assert(await page.isHidden('#new-script'))
     assert(await page.isVisible('#copy-uri'))
@@ -124,14 +133,19 @@ export async function authorize(origin, enroll) {
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify({ web })),
     })
-    await page.waitForSelector('#script')
+    await page.waitForSelector('#review')
     assert.equal(await page.inputValue('#project'), web.project_id)
     assert.equal(await page.inputValue('#secret'), web.client_secret)
     assert.match(await page.textContent('#script'), /^bash -s -- mail-relay-local <</)
     assert(await page.isHidden('#auth-project'))
     console.log('PASS personal OAuth client import resumes its existing project')
-    await page.check('#push')
-    await page.click('#google-form button')
+    const relaySetup = /probe='([\w-]{43})'/.exec(await page.textContent('#script'))[1]
+    assert.equal(await signedPush(origin, web.project_id, { relaySetup }), 204)
+    await page.click('#check-project')
+    await page.waitForSelector('#save-google')
+    assert(await page.isHidden('#personal-client'))
+    assert.equal(await page.inputValue('#secret'), web.client_secret)
+    await page.click('#save-google')
     await page.waitForSelector('#connect')
     assert.equal(await page.inputValue('#secret'), '')
     console.log('PASS setup script, Gmail configuration and responsive console')
@@ -358,6 +372,10 @@ export async function authorize(origin, enroll) {
     })
     await page.click('#refresh')
     await page.locator('#accounts').getByText('Listening', { exact: true }).waitFor()
+    assert(await page.isHidden('#accounts .counts'))
+    assert(await page.isHidden('#accounts .read-mode'))
+    for (const group of ['preferences', 'diagnostics', 'manage'])
+      await page.click('#accounts .' + group + ' > summary')
     assert.equal(await page.inputValue('#box'), real.id)
     assert.match(await page.textContent('#accounts'), /Watch active/)
     assert.match(await page.textContent('#accounts'), /2 unread out of 12 synced/)
@@ -399,9 +417,9 @@ export async function authorize(origin, enroll) {
     assert.match(searchOnly, /Search timing · Oldest first/)
     assert.match(searchOnly, /~51 units already in use/)
     assert.doesNotMatch(searchOnly, /private-marker|undefined|Recent activity|Sync ·|Draft sync|Sending ·/)
-    await page.locator('#accounts details:not(.delivery):not(.find-timing) > summary').first().click()
+    await page.locator('#accounts details.activity > summary').first().click()
     await page.locator('#accounts').getByText('2 changes returned', { exact: false }).waitFor()
-    const activity = page.locator('#accounts details:not(.delivery):not(.find-timing)')
+    const activity = page.locator('#accounts details.activity')
     const privateLabel = 'Household/<img src=x>/Receipts'
     let namesRequested
     await page.route('**/owner/label-names', (route) => {
@@ -717,7 +735,7 @@ export async function authorize(origin, enroll) {
     console.log('PASS sending status, copy privacy and recipient unlock after self-send')
     const other = { id: 'gmail-other', email: 'other@example.org' }
     await page.route('**/owner/list', (route) =>
-      route.fulfill({ json: { ...data, accounts: [...data.accounts, real, other], devices: [] } }),
+      route.fulfill({ json: { ...data, accounts: [...data.accounts, real, other], devices: [device] } }),
     )
     await page.route('**/owner/health', (route) => {
       const first = route.request().postDataJSON().box === real.id
@@ -730,7 +748,8 @@ export async function authorize(origin, enroll) {
       })
     })
     await page.click('#refresh')
-    await page.locator('#accounts .mail-account').nth(1).locator('summary').click()
+    await page.locator('#accounts .diagnostics > summary').nth(1).click()
+    await page.locator('#accounts .activity > summary').nth(1).click()
     await activity.nth(1).getByRole('button', { name: 'Copy recent activity' }).click()
     await page.waitForFunction(() => window.copied.endsWith('Change star · blocked'))
     const second = await page.evaluate(() => window.copied)

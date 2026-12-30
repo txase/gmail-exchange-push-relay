@@ -36,6 +36,8 @@ export async function notification(auth: string, input: string, keys: JWTVerifyG
   )
     throw Error('Wrong identity')
   const body = JSON.parse(Buffer.from(event.message.data, 'base64url').toString())
+  if (typeof body.relaySetup === 'string' && /^[\w-]{43}$/.test(body.relaySetup))
+    return { project, probe: body.relaySetup as string }
   if (
     !/^\d{1,24}$/.test(String(body.historyId)) ||
     typeof body.emailAddress !== 'string' ||

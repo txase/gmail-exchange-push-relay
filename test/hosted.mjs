@@ -8,6 +8,8 @@ import { build } from 'esbuild'
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { chromium } from 'playwright-core'
 import { generateKeyPair, exportJWK, SignJWT } from 'jose'
+import { A, P } from '../src/mail.ts'
+import { encode, decode, sub, get, wbxml } from '../src/codec.ts'
 import { deployment, productionOrigin } from '../scripts/deployment.mjs'
 
 const config = deployment(JSON.parse(readFileSync('wrangler.jsonc')), 'test-account', null, 'a'.repeat(32))
@@ -16,7 +18,8 @@ const callback = origin + '/oauth/google/callback'
 const project = 'mail-relay-test'
 const emailAddress = 'one@example.org'
 const key = () => randomBytes(32).toString('base64url')
-const enrollment = key()
+const enrollment = key(),
+  invite = key()
 const { publicKey, privateKey } = await generateKeyPair('RS256')
 const script = (
   await build({
@@ -44,6 +47,7 @@ const relay = new Miniflare(
     },
     ratelimits: { AUTH_LIMIT: config.ratelimits[0] },
     bindings: {
+      FIRST_OWNER: Date.now() + 1800000 + '.' + createHash('sha256').update(invite).digest('hex'),
       APPROVE_HASH: createHash('sha256').update(enrollment).digest('hex'),
       DEVICE_KEY: key(),
       VAULT_KEY: key(),
@@ -83,6 +87,7 @@ try {
   page.setDefaultTimeout(8000)
   await page.route('**/*', async (route) => {
     const req = route.request()
+    assert(!req.url().includes(invite))
     if (new URL(req.url()).origin !== origin) return route.abort()
     const response = await relay.dispatchFetch(req.url(), {
       method: req.method(),
@@ -107,20 +112,39 @@ try {
     },
   })
   assert.equal((await relay.dispatchFetch('https://mail-relay.different.workers.dev/')).status, 403)
-  await page.goto(origin)
-  assert.equal(await page.textContent('#redirect-uri'), callback)
-  await page.click('#unlock')
-  await page.waitForSelector('#code')
-  const code = await page.textContent('#code')
-  const approval = await relay.dispatchFetch(origin + '/owner/approve', {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(origin + '/#setup=' + key())
+  await page.waitForSelector('#setup-warning')
+  assert(await page.isHidden('#pending'))
+  assert.equal(page.url(), origin + '/')
+  await page.goto('about:blank')
+  await page.goto(origin + '/#setup=' + invite)
+  await page.waitForFunction(() =>
+    document.querySelector('#intro').textContent.includes('Create a passkey on this device'),
+  )
+  assert(await page.isHidden('#setup-warning'))
+  await page.getByText('Create passkey', { exact: true }).click()
+  await page.waitForFunction(() => document.querySelector('#unlock').textContent === 'Sign in with passkey')
+  assert.equal(page.url(), origin + '/')
+  const replay = await relay.dispatchFetch(origin + '/owner/approve', {
     method: 'POST',
     headers: { authorization: 'Bearer ' + enrollment },
-    body: JSON.stringify({ code }),
+    body: JSON.stringify({ code: 'F'.repeat(20) }),
   })
-  assert.equal(approval.status, 200)
-  await page.getByText('Check approval', { exact: true }).click()
+  assert.equal(replay.status, 409)
   await page.getByText('Sign in with passkey', { exact: true }).click()
   await page.waitForSelector('#app')
+  assert.equal(
+    (
+      await relay.dispatchFetch(origin + '/owner/project-status', {
+        method: 'POST',
+        headers: { origin, 'content-type': 'application/json' },
+        body: '{}',
+      })
+    ).status,
+    401,
+  )
   const sid = (await page.context().cookies()).find((x) => x.name === '__Host-relay-sid')
   assert(sid?.secure && sid.httpOnly)
   const cookie = sid.name + '=' + sid.value
@@ -133,25 +157,9 @@ try {
     assert.equal(response.status, 200, path)
     return response.json()
   }
-  const shell = (await owner('setup-script')).script
-  assert(shell.includes(origin + '/push/gmail') && shell.includes(callback))
-  await owner('config', {
-    project,
-    client: '1234567-abcdefghi.apps.googleusercontent.com',
-    secret: 'local-secret-123456789',
-    push: 'yes',
-  })
-  const params = new URL((await owner('connect')).url).searchParams
-  assert.equal(params.get('redirect_uri'), callback)
-  const auth = await relay.dispatchFetch(callback + '?code=local&state=' + params.get('state'), {
-    headers: { cookie },
-    redirect: 'manual',
-  })
-  assert.equal(auth.headers.get('location'), origin + '/#connected')
-  assert(watched)
-  const push = async (audience) => {
+  const push = async (audience, body = { emailAddress, historyId: 2 }, sender = project) => {
     const jwt = await new SignJWT({
-      email: 'relay-push@' + project + '.iam.gserviceaccount.com',
+      email: 'relay-push@' + sender + '.iam.gserviceaccount.com',
       email_verified: true,
     })
       .setProtectedHeader({ alg: 'RS256', kid: 'local' })
@@ -161,19 +169,153 @@ try {
       .setAudience(audience)
       .setExpirationTime('30m')
       .sign(privateKey)
-    const data = Buffer.from(JSON.stringify({ emailAddress, historyId: 2 })).toString('base64')
+    const data = Buffer.from(JSON.stringify(body)).toString('base64')
     const r = await relay.dispatchFetch(origin + '/push/gmail', {
       method: 'POST',
       headers: { authorization: 'Bearer ' + jwt },
       body: JSON.stringify({
-        subscription: 'projects/' + project + '/subscriptions/gmail-relay-push',
+        subscription: 'projects/' + sender + '/subscriptions/gmail-relay-push',
         message: { data, messageId: '1' },
       }),
     })
     return r.status
   }
+  const endpoint = origin + '/push/gmail'
+  await page.click('#existing')
+  await page.fill('#project', project)
+  await page.click('#show-script')
+  await page.waitForSelector('#review')
+  const shell = await page.textContent('#script')
+  assert(shell.includes(endpoint) && shell.includes(callback))
+  const probe = { relaySetup: /probe='([\w-]{43})'/.exec(shell)[1] }
+  assert.equal(await push('https://other.example.org', probe), 401)
+  assert.equal(await push(endpoint, probe, 'other-project'), 204)
+  assert.equal(await push(endpoint, { relaySetup: key() }), 204)
+  assert(!(await owner('project-status')).verified)
+  assert(await page.isHidden('#google-form'))
+  const web = {
+    project_id: project,
+    redirect_uris: [callback],
+    client_id: '1234567-abcdefghi.apps.googleusercontent.com',
+    client_secret: 'local-secret-123456789',
+  }
+  const early = await relay.dispatchFetch(origin + '/owner/config', {
+    method: 'POST',
+    headers: { cookie, origin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ project, client: web.client_id, secret: web.client_secret, push: 'yes' }),
+  })
+  assert.equal(early.status, 409)
+  await page.reload()
+  await page.waitForSelector('#review')
+  assert.match(await page.textContent('#script-target'), /mail-relay-test/)
+  assert.equal(await page.textContent('#script'), shell)
+  assert.equal(await push(endpoint, probe), 204)
+  // No manual acknowledgement. A status refresh should advance the guide on its own.
+  await page.waitForSelector('#google-form', { timeout: 13000 })
+  await page.reload()
+  await page.waitForSelector('#google-form')
+  assert.match(await page.textContent('#project-result'), /Signed test event received/)
+  await page.setInputFiles('#client-file', {
+    name: 'client.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ web })),
+  })
+  await page.waitForSelector('#client-status')
+  await page.click('#save-google')
+  await page.waitForSelector('#connect')
+  assert.equal(await page.inputValue('#secret'), '')
+  assert.equal((await owner('list')).push, true)
+  const params = new URL((await owner('connect')).url).searchParams
+  assert.equal(params.get('redirect_uri'), callback)
+  const auth = await relay.dispatchFetch(callback + '?code=local&state=' + params.get('state'), {
+    headers: { cookie },
+    redirect: 'manual',
+  })
+  assert.equal(auth.headers.get('location'), origin + '/#connected')
+  assert(watched)
+  await page.goto(origin + '/')
+  await page.waitForSelector('#device')
+  await page.getByText('✓ Gmail connected · Watch active', { exact: true }).waitFor()
+  await page.fill('#device', 'Mail on iPhone')
+  await page.click('#issue button')
+  await page.waitForSelector('#password')
+  const user = await page.textContent('#user'),
+    password = await page.textContent('#password')
+  const box = (await owner('list')).accounts[1].id
+  const check = () => owner('device-status', { box, user })
+  assert.equal((await check()).paired, false)
+  const mismatch = await relay.dispatchFetch(origin + '/owner/device-status', {
+    method: 'POST',
+    headers: { cookie, origin, 'content-type': 'application/json' },
+    body: JSON.stringify({ box: 'wrong-mailbox', user }),
+  })
+  assert.equal(mismatch.status, 404)
+  const eas = (request) =>
+    relay.dispatchFetch(
+      origin + '/Microsoft-Server-ActiveSync?DeviceId=TEST1&User=' + user + '&Cmd=' + request.name,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': wbxml,
+          authorization: 'Basic ' + Buffer.from(user + ':' + password).toString('base64'),
+        },
+        body: encode(request),
+      },
+    )
+  let syncKey = '0'
+  for (let i = 0; i < 2; i++) {
+    const r = await eas(
+      A(
+        'Sync',
+        A(
+          'Collections',
+          A('Collection', A('SyncKey', syncKey), A('CollectionId', '2'), i ? A('GetChanges', 1) : undefined),
+        ),
+      ),
+    )
+    assert.equal(r.status, 200)
+    syncKey = get(
+      sub(sub(decode(new Uint8Array(await r.arrayBuffer())), 'Collections'), 'Collection'),
+      'SyncKey',
+    )
+  }
+  const paired = await check()
+  assert(paired.paired && paired.synced && !paired.listening && !paired.notified)
+  const ping = eas(
+    P('Ping', P('HeartbeatInterval', 120), P('Folders', P('Folder', P('Id', '2'), P('Class', 'Email')))),
+  )
+  for (let i = 0; i < 15 && !(await check()).listening; i++)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  assert((await check()).listening)
+  await page.click('#check-now')
+  await page.waitForFunction(() =>
+    document.querySelector('#check-result').textContent.includes('Waiting for Gmail'),
+  )
+  await page.click('#close')
+  await page.waitForFunction(() => !document.querySelector('#password').textContent)
+  await page.reload()
+  await page.waitForSelector('#check-device')
+  assert(await page.isHidden('#devices'))
+  assert.equal(await page.textContent('#checking-mailbox'), emailAddress)
+  assert.equal(await page.textContent('#password'), '')
+  assert.match(await page.textContent('#step-count'), /Step 5 of 5/)
   assert.equal(await push('https://relay.example.com/push/gmail'), 401)
   assert.equal(await push(origin + '/push/gmail'), 204)
+  assert((await check()).notified)
+  await page.click('#check-now')
+  await page.waitForFunction(() => document.querySelector('#finish-setup').textContent === 'Done')
+  await page.click('#finish-setup')
+  await page.waitForSelector('#overview')
+  assert(await page.isHidden('#journey'))
+  assert(await page.isHidden('.trial'))
+  assert(await page.isVisible('#devices'))
+  await page.reload()
+  await page.waitForSelector('#overview')
+  assert(await page.isHidden('#journey'))
+  assert(await page.isHidden('#check-device'))
+  await owner('revoke', { user })
+  await ping
+  assert.deepEqual(errors, [])
   const exchange = await relay.dispatchFetch(origin + '/Microsoft-Server-ActiveSync', { method: 'OPTIONS' })
   assert(exchange.headers.get('MS-ASProtocolCommands')?.includes('Ping'))
   console.log(

@@ -111,4 +111,13 @@ if [[ $configured == false ]]; then
     --expiration-period=never --min-retry-delay=30s --max-retry-delay=600s
 fi
 check_subscription
-echo "Push subscription verified for $project. Select authenticated push in Mail Relay."
+echo "Push subscription verified for $project."
+
+# The optional value identifies a single dashboard check. It grants no access.
+probe='__RELAY_PROBE__'
+if [[ $probe =~ ^[a-zA-Z0-9_-]{43}$ ]]; then
+  echo "Sending a test event to your relay…"
+  gcloud pubsub topics publish "$topic" --project="$project" \
+    --message="{\"relaySetup\":\"$probe\"}" >/dev/null
+  echo 'Test event sent. Return to Mail Relay to check delivery.'
+fi

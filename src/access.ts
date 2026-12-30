@@ -48,6 +48,14 @@ export function error(message = 'Sign in again.', code = 401) {
 }
 type Device = { user: string; digest: string; box: string; label: string; created: number; bound?: string }
 type Challenge = { value: string; until: number; join: boolean }
+type Setup = {
+  project: string
+  create: boolean
+  personal: boolean
+  nonce: string
+  until: number
+  verified?: number
+}
 type Pending = { code: string; until: number; key: WebAuthnCredential }
 type Session = { id: string; until: number }
 export type Account = { id: string; email: string }
@@ -291,6 +299,21 @@ export class Access extends DurableObject<Env> {
     try {
       const path = new URL(req.url).pathname
       // Internal calls are available only on the Worker binding.
+      if (path === '/setup-event') {
+        const { project, probe } = await req.json<{ project: string; probe: string }>()
+        const setup = this.kv.get<Setup>('setup')
+        if (
+          setup &&
+          setup.project === project &&
+          setup.until > Date.now() &&
+          !setup.verified &&
+          match(setup.nonce, probe)
+        ) {
+          this.kv.put('setup', { ...setup, verified: Date.now() })
+        }
+        // Acknowledge duplicates and expired probes without touching a mailbox.
+        return new Response(null, { status: 204 })
+      }
       if (path === '/notify') {
         const { project, email, history } = await req.json<{
           project: string
@@ -323,10 +346,45 @@ export class Access extends DurableObject<Env> {
           return error('Gmail connection did not finish.', 400)
         }
       }
+      if (path === '/owner/prepare-project') {
+        if (this.accounts.length > 1) return error('A mailbox is already connected.', 409)
+        if (typeof data.project !== 'string' || !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(data.project))
+          return error('Enter a Google Cloud project ID.', 400)
+        const setup: Setup = {
+          project: data.project,
+          create: data.create === 'yes',
+          personal: data.mode === 'personal',
+          nonce: random(),
+          until: Date.now() + 60 * 60 * 1000,
+        }
+        this.kv.put('setup', setup)
+        return json({ nonce: setup.nonce })
+      }
+      if (path === '/owner/project-status') {
+        const s = this.kv.get<Setup>('setup')
+        if (!s) return json({})
+        const { nonce, ...status } = s
+        // Resume the same pending script. An event may already be in flight.
+        return json(
+          data.resume === 'yes' && !s.verified && s.until > Date.now() ? { ...status, nonce } : status,
+        )
+      }
+      if (path === '/owner/device-status') {
+        const device = this.devices.find(
+          (d) => d.box !== 'demo' && d.user === data.user && d.box === data.box,
+        )
+        if (!device) return error('This app login was removed. Refresh your dashboard.', 404)
+        if (!device.bound) return json({ paired: false, expired: device.created + 900000 <= Date.now() })
+        return this.mail(device.box, 'device-status', { device: device.bound })
+      }
       if (path === '/owner/config') {
         if (this.accounts.length > 1) return error('Disconnect Gmail accounts before changing projects.', 409)
         const conf = config(data)
+        const setup = this.kv.get<Setup>('setup')
+        if (conf.push && (setup?.project !== conf.project || !setup.verified))
+          return error('Run the Cloud Shell check for this project before enabling push.', 409)
         const blob = seal(this.env.VAULT_KEY, 'config', conf)
+        this.kv.delete('setup')
         this.kv.put('google', { blob, project: conf.project, push: conf.push })
         this.kv.delete('oauth')
         this.kv.delete('connectionFailure')
@@ -428,7 +486,7 @@ export class Access extends DurableObject<Env> {
           digest,
         }
         this.kv.put('devices', [...list, d])
-        return json({ user, password, email: box.email })
+        return json({ user, password, email: box.email, created: d.created })
       }
       if (path === '/owner/scroll') {
         const d = this.devices.find((x) => x.user === data.user && x.box === 'demo')

@@ -9,6 +9,32 @@ import { seal, unseal, audience, callback } from '../src/google.ts'
 
 const { publicKey, privateKey } = await generateKeyPair('RS256')
 export const mockKey = JSON.stringify({ ...(await exportJWK(publicKey)), kid: 'local', alg: 'RS256' })
+export async function signedPush(origin, project, body, target = audience, identity = project) {
+  const jwt = await new SignJWT({
+    email: 'relay-push@' + identity + '.iam.gserviceaccount.com',
+    email_verified: true,
+  })
+    .setProtectedHeader({ alg: 'RS256', kid: 'local' })
+    .setIssuedAt()
+    .setIssuer('https://accounts.google.com')
+    .setSubject('local')
+    .setAudience(target)
+    .setExpirationTime('30m')
+    .sign(privateKey)
+  const r = await fetch(origin + '/push/gmail', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      subscription: 'projects/' + project + '/subscriptions/gmail-relay-push',
+      message: {
+        messageId: '1',
+        data: Buffer.from(JSON.stringify(body)).toString('base64'),
+      },
+    }),
+  })
+  return r.status
+}
+
 async function checkUpgrade() {
   const state = { ...newState(), mailbox: 'local@example.org' }
   const ids = Array.from({ length: 12 }, (_, i) => 'r' + i)
@@ -262,33 +288,8 @@ export async function google(origin, t) {
   console.log(
     'PASS two Google identities, OAuth state and replay, same iPhone ID, distinct inboxes, Gmail MIME and attachment ranges',
   )
-  const push = async (target, identity = project, historyId = 2) => {
-    const jwt = await new SignJWT({
-      email: 'relay-push@' + identity + '.iam.gserviceaccount.com',
-      email_verified: true,
-    })
-      .setProtectedHeader({ alg: 'RS256', kid: 'local' })
-      .setIssuedAt()
-      .setIssuer('https://accounts.google.com')
-      .setSubject('local')
-      .setAudience(target)
-      .setExpirationTime('30m')
-      .sign(privateKey)
-    const r = await fetch(origin + '/push/gmail', {
-      method: 'POST',
-      headers: { authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        subscription: 'projects/' + project + '/subscriptions/gmail-relay-push',
-        message: {
-          messageId: '1',
-          data: Buffer.from(JSON.stringify({ emailAddress: 'one@example.org', historyId })).toString(
-            'base64',
-          ),
-        },
-      }),
-    })
-    return r.status
-  }
+  const push = (target, identity = project, historyId = 2) =>
+    signedPush(origin, project, { emailAddress: 'one@example.org', historyId }, target, identity)
   assert.equal(await push('https://example.org'), 401)
   assert.equal(await push(audience, 'wrong-project'), 401)
   const waitForListener = async (mailbox) => {
