@@ -36,7 +36,10 @@ export async function exerciseCache() {
   let read = new Set(),
     moved = new Set(),
     missing = new Set()
-  const thread = (i) => 'thread-' + Math.floor(i / grouping)
+  const thread = (i) => {
+    if (grouping === 'mixed') return i < 3 ? 'thread-0' : 'singleton-' + i
+    return 'thread-' + Math.floor(i / grouping)
+  }
   const rows = () => Array.from({ length: size }, (_, i) => ({ id: 'm' + i, threadId: thread(i) }))
   function metadata(id) {
     return {
@@ -86,6 +89,7 @@ export async function exerciseCache() {
     if (type === 'threads') {
       cost += 40
       assert(!q.get('fields').includes('body'))
+      if (failure === 'empty') return Response.json({ id, messages: [] })
       if (failure === 'large') return Response.json({ id, messages: [], padding: 'x'.repeat(300000) })
       if (failure === 'quota') return new Response(null, { status: 429 })
       const matches = rows()
@@ -146,7 +150,7 @@ export async function exerciseCache() {
     assert.equal(partial.usage.reused, 12)
     assert.equal(partial.usage.units, 13)
     const mixed = await request('wide', 12, 101)
-    assert.equal(mixed.props.length, 12)
+    assert.equal(mixed.props.length, 24)
     assert.equal(get(mixed.props[8], 'Read'), '1')
     assert.equal(mixed.usage.units, 34)
     const narrow = await request('wide', 24, 19)
@@ -236,7 +240,74 @@ export async function exerciseCache() {
     const before = cost
     await assert.rejects(request('failure'), /Gmail rate or quota limit/)
     assert.equal(cost - before, 51)
+    // One thread, nine independent messages and a missing thread
+    // member. Verify overlap without depending on wall-clock timing.
+    grouping = 'mixed'
+    failure = 'missing'
+    memory = new FindCache()
+    const serve = globalThis.fetch
+    let peak = 0,
+      overlap = false,
+      checked = false
+    const active = new Set()
+    globalThis.fetch = async (url, req) => {
+      const u = new URL(url)
+      const path = u.pathname.split('/me/')[1]
+      const op = u.searchParams.get('q')?.includes('has:attachment') ? 'files' : path
+      assert(!active.has(op))
+      active.add(op)
+      peak = Math.max(peak, active.size)
+      if (active.has('files') && active.has('profile')) checked = true
+      if (active.has('threads/thread-0') && active.has('messages/m3')) overlap = true
+      if (op === 'messages/m2') assert(!active.has('threads/thread-0'))
+      try {
+        await new Promise((resolve) => setImmediate(resolve))
+        return await serve(url, req)
+      } finally {
+        active.delete(op)
+      }
+    }
+    const shared = await request('shared', 0, 101)
+    assert.equal(shared.props.length, 12)
+    assert.equal(shared.usage.fallbacks, 1)
+    assert.equal(shared.usage.units, 251)
+    assert.equal(get(shared.props[1], 'HasAttachments'), '1')
+    assert.equal(get(shared.props[2], 'Subject'), 'private subject m2')
+    assert(checked && overlap)
+    const next = await request('shared', 12, 101)
+    assert.equal(next.props.length, 24)
+    assert.equal(peak, 5)
+    assert.equal(active.size, 0)
+    // With an existing cache but no matching rows, attachment listing
+    // shares the metadata pool. A failure must drain any in-flight reads.
     failure = undefined
+    memory = new FindCache('10')
+    memory.seed('other', { date: '2026-01-01', labels: ['INBOX'] })
+    const delayed = globalThis.fetch
+    let dispatched = 0
+    globalThis.fetch = async (url, req) => {
+      if (new URL(url).searchParams.get('q')?.includes('has:attachment'))
+        return new Response(null, { status: 429 })
+      if (!url.includes('/messages?')) dispatched++
+      return delayed(url, req)
+    }
+    await assert.rejects(request('file-error', 0, 101), /Check attachments.*Gmail rate or quota limit/)
+    assert.equal(dispatched, 4)
+    assert.equal(active.size, 0)
+    globalThis.fetch = serve
+    // At three hits per thread, even a full page of empty threads
+    // needs only eight thread reads plus 24 single-message fallbacks.
+    grouping = 3
+    failure = 'empty'
+    memory = new FindCache()
+    const initial = await request('empty-threads', 0, 101)
+    const expanded = await request('empty-threads', 12, 101)
+    assert.equal(expanded.props.length, 24)
+    assert.equal(expanded.usage.threads - initial.usage.threads, 8)
+    assert.equal(expanded.usage.fallbacks - initial.usage.fallbacks, 24)
+    assert.equal(expanded.usage.units - initial.usage.units, 8 * 40 + 24 * 20)
+    failure = undefined
+    grouping = 4
     size = 1
     memory = new FindCache()
     const reader = new Reader(async () => 'token', false, memory.seed)

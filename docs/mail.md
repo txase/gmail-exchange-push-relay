@@ -194,7 +194,7 @@ Matching requires a single upload-only ActiveSync 16.0 MIME Add, current sync ke
 ### Drafts, search and history
 
 - Gmail Drafts is visible in preview. **Allow draft saves** also offers ActiveSync 16.0. Apple Mail may keep using 14.1 or local drafts. Test with a brand-new disposable draft. New plain text, HTML and complete MIME drafts can be saved. Replacing an existing draft requires a complete MIME body and a matching current Gmail draft message ID. Partial edits, permanent discard and sending by draft update are unsupported. Verify the draft in Gmail before relying on it.
-- Choose 12, 50 or 100 recent messages per folder outside the Inbox. The Inbox uses automatic paging with an optional older unread window. Apple Mail’s Find command supports text phrases and dates in one folder or the mailbox, with a maximum of 150 results. A page can hold 12 results, or 48 when all previews are cached and validated. Only six lists of result IDs are kept. References expire after five minutes. Repeat the search if needed. Search results outside the synced window are for viewing.
+- Choose 12, 50 or 100 recent messages per folder outside the Inbox. The Inbox uses automatic paging with an optional older unread window. Apple Mail’s Find command supports text phrases and dates in one folder or the mailbox, with a maximum of 150 results. For uncached results, the first page holds up to 12 messages and later pages hold up to 24. Fully cached and validated pages can hold up to 48. Only six lists of result IDs are kept. References expire after five minutes. Repeat the search if needed. Search results outside the synced window are for viewing.
 - Starting the trial broadens the Gmail watch to include non-Inbox changes. Signed notifications use Gmail history to identify which folders to refresh. Incomplete history can trigger a broader refresh. Stopping the trial requests the standard watch again. Opening folders adds Gmail list calls and storage activity. Start small and monitor Cloudflare usage before expanding.
 
 #### Checking search beyond the sync window
@@ -207,9 +207,20 @@ Choose an older message that still has Gmail’s Inbox label. In the relay Inbox
 
 The paired folder trial accepts the newer Find command used by Apple Mail without negotiating full ActiveSync 16.1 support. It searches Gmail independently of the phone’s sync window. Try words, quoted phrases or simple filters such as `subject:invoice` and `from:person@example.org`. The relay also accepts `before:YYYY-MM-DD` and `after:YYYY-MM-DD` when Mail passes them through. Gmail interprets dates at midnight Pacific time and matches words differently from Exchange. A trailing wildcard is treated as a word search. Complex expressions, directory lookups and recursive searches under a parent label are unsupported.
 
-Find uses the existing Gmail grant. Gmail selects the matches and their order. A second list supplies the attachment indicators. The relay returns up to 48 results per response when every preview in the requested page is cached and passes a Gmail history check. If any preview is missing, expired or invalidated, it returns up to 12 results with at most four concurrent Gmail reads. Both paths respect smaller ranges requested by Mail. If Mail has already synced a message in that folder, the relay reuses its existing ID. Older results retain stable, read-only IDs while a matching result list remains valid. The relay keeps six lists for five minutes each. Repeat a search if a result expires.
+Find uses the existing Gmail grant. Gmail selects the matches and their order. The relay checks for attachments alongside the history check or preview reads. It runs up to five Gmail requests at once, including thread reads and single-message reads. When previews are missing, the first response is limited to 12 results so Mail can get started quickly. Later responses carry up to 24 results, reducing a full 150-result search from 13 pages to seven. A page can grow to 48 results only when all its previews are cached and pass a Gmail history check. Smaller ranges requested by Mail take precedence. If Mail has already synced a message in that folder, the relay reuses its existing ID. Older results retain stable, read-only IDs while a matching result list remains valid. The relay keeps six lists for five minutes each. Repeat a search if a result expires.
 
 Mail can download results automatically. Requests for specific properties return just those properties. A headers-only request can use a history-checked preview. For a simple MIME message, the relay can serve the original bytes from one Gmail read. When attachment references or ambiguous headers require Gmail’s parsed message, it also fetches that structure.
+
+### Why Find uses direct Gmail reads
+
+In eight paired tests on Cloudflare, the relay read the same metadata using five concurrent direct requests and a [Gmail batch](https://developers.google.com/workspace/gmail/api/guides/batch). Each test covered 16, 17, 19 or 21 requests, including one or two threads. Each size ran in both orders. All eight pairs matched. The second method was faster in every pair, so the first position is the more useful comparison for uncached searches.
+
+| Mean metadata time per page | Direct | Batch |
+| --- | ---: | ---: |
+| First in the pair | 843 ms | 794 ms |
+| Second in the pair | 440 ms | 293 ms |
+
+The first-position difference was about 50 ms per eligible page. At four such pages that would save about 0.2 seconds. These are server measurements on one mailbox, excluding phone latency. Each inner request still consumes Gmail quota. The small observed gain did not justify a separate multipart parser, per-part error handling and retry policy.
 
 ### Checking search quota
 

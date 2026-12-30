@@ -43,7 +43,12 @@ async function request<T>(stage: string, task: Promise<T>) {
   try {
     return await task
   } catch (e) {
-    if (e instanceof SearchPause || (e instanceof GmailHttpError && e.status === 401)) throw e
+    if (
+      e instanceof FindFailure ||
+      e instanceof SearchPause ||
+      (e instanceof GmailHttpError && e.status === 401)
+    )
+      throw e
     throw new FindFailure(stage, e)
   }
 }
@@ -166,6 +171,7 @@ export async function findMail(
   if (start > end) return invalid('Invalid range')
   if (!entry && start) return respond(4, 'Restart search at first page')
   const access = await token()
+  let checkFiles: (() => Promise<void>) | undefined
   if (!entry) {
     const label = folder?.label ?? ''
     const { ids, more, threads } = await request(
@@ -174,36 +180,41 @@ export async function findMail(
     )
     // Metadata lacks the MIME tree. One extra ID list preserves paperclips
     // without charging for a full message read on every result.
-    const files = new Set(
-      ids.length
-        ? await request(
-            'Check attachments',
-            listing(access, label, limit, '', '(' + terms + ') has:attachment'),
-          )
-        : [],
-    )
     entry = {
       ids,
       more,
-      attachments: ids.flatMap((id, i) => (files.has(id) ? [i] : [])),
+      attachments: [],
       when,
       folder: 's' + hash(JSON.stringify([key, ids])).slice(0, 16),
       collections: {},
       issued: {},
     }
+    // Run the attachment list alongside history validation or the
+    // first preview reads. Both share the same bounded request pool.
+    const snapshot = entry
+    if (ids.length)
+      checkFiles = async () => {
+        const files = new Set(
+          await request(
+            'Check attachments',
+            listing(access, label, limit, '', '(' + terms + ') has:attachment'),
+          ),
+        )
+        snapshot.attachments = ids.flatMap((id, i) => (files.has(id) ? [i] : []))
+      }
     usage = usageForLists(ids.length ? 2 : 1)
     previews.associate(entry.folder, threads)
   }
   // A message can leave the folder between listing IDs and getting previews.
   // Skip stale rows in the page offsets without renumbering issued ServerIds.
   const positions = entry.ids.flatMap((id, i) => (id ? [i] : []))
-  // The cache returns only the first 12 positions if any preview is missing.
+  // Only a fully validated, cached page can use all 48 positions.
   const candidates = positions.slice(start, Math.min(end + 1, start + 48))
   const messages = candidates.map((index) => searchMessage(entry, index))
   const pageUsage = usage ?? usageForLists(0)
   const summaries = await request(
     'Read metadata · requested ' + range,
-    previews.page(access, messages, entry.folder, pageUsage),
+    previews.page(access, messages, entry.folder, pageUsage, start, checkFiles),
   )
   current()
   const results: Tag[] = []

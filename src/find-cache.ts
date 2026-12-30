@@ -81,7 +81,7 @@ async function pooled<T>(items: T[], read: (item: T) => Promise<void>) {
       }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(4, items.length) }, worker))
+  await Promise.all(Array.from({ length: Math.min(5, items.length) }, worker))
   if (failure) throw failure
 }
 
@@ -172,15 +172,28 @@ export class FindCache {
     for (const [id, row] of this.rows) if (row.until <= now) this.rows.delete(id)
     for (const [key, group] of this.groups) if (group.until <= now) this.groups.delete(key)
   }
-  async page(token: string, candidates: Message[], folder: string, usage: FindUsage) {
+  async page(
+    token: string,
+    candidates: Message[],
+    folder: string,
+    usage: FindUsage,
+    start: number,
+    checkFiles?: () => Promise<void>,
+  ) {
     if (!candidates.length) return []
     this.expire()
     const isCached = (m: Message) => this.rows.has(m.remote!)
-    const batch = candidates.slice(0, 12)
+    // Keep time to first result short. Mail then walks the remaining
+    // ranges sequentially, so use larger pages for those round trips.
+    const batch = candidates.slice(0, start === 0 ? 12 : 24)
+    const jobs: (() => Promise<void>)[] = []
+    if (checkFiles) jobs.push(checkFiles)
     // A stored push cursor can predate this entire cache. Establish a live
     // baseline before the first read, even after hibernation or expiry.
     if (!this.rows.size || batch.some(isCached)) {
-      await this.check(token, usage)
+      jobs.push(() => this.check(token, usage))
+      await pooled(jobs, (job) => job())
+      jobs.length = 0
       // History can invalidate any row. Expand only after checking the
       // entire range so a miss never triggers a wider set of Gmail reads.
       this.expire()
@@ -214,10 +227,10 @@ export class FindCache {
     }
     const attempted = new Set<string>()
     const fresh = new Map<string, Preview>()
-    await pooled([...pending], async ([thread, matches]) => {
-      if (matches.size < 3) return
-      usage.threads++
-      usage.units += 40
+    // Thread and independent message reads share a single connection
+    // limit. Only a missing member has to wait for a thread response.
+    for (const [thread, matches] of pending) {
+      if (matches.size < 3) continue
       // Only attempt each group once per search, including oversized
       // or incomplete threads. Missing hits use the normal single read.
       for (const [id, t] of threads!)
@@ -226,15 +239,18 @@ export class FindCache {
           if (!this.rows.has(id)) matches.add(id)
         }
       for (const id of matches) attempted.add(id)
-      try {
-        for (const [id, p] of await threadPreviews(token, thread, matches)) fresh.set(id, p)
-      } catch (e) {
-        if (!canFallback(e)) throw e
-      }
-    })
-    await pooled(batch, async (m) => {
+      jobs.push(async () => {
+        usage.threads++
+        usage.units += 40
+        try {
+          for (const [id, p] of await threadPreviews(token, thread, matches)) fresh.set(id, p)
+        } catch (e) {
+          if (!canFallback(e)) throw e
+        }
+      })
+    }
+    const single = async (m: Message) => {
       const id = m.remote!
-      if (found.has(id) || fresh.has(id)) return
       if (attempted.has(id)) usage.fallbacks++
       usage.units += 20
       try {
@@ -242,7 +258,15 @@ export class FindCache {
       } catch (e) {
         if (!(e instanceof GmailNotFound)) throw e
       }
-    })
+    }
+    for (const m of batch) {
+      if (!found.has(m.remote!) && !attempted.has(m.remote!)) jobs.push(() => single(m))
+    }
+    await pooled(jobs, (job) => job())
+    await pooled(
+      batch.filter((m) => attempted.has(m.remote!) && !fresh.has(m.remote!)),
+      single,
+    )
     for (const [id, p] of fresh) this.put(id, p)
     return batch.map((m) => found.get(m.remote!) ?? fresh.get(m.remote!))
   }

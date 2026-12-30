@@ -253,9 +253,9 @@ async function replayPages(query, inbox) {
     for (const text of ['sailing', 'hiking']) {
       const seen = new Set()
       const cold = []
-      for (let i = 0; i < 150; i += 12) {
+      for (const i of [0, 12, 36, 60, 84, 108, 132]) {
         const page = await run(text, i + '-' + (i + 24))
-        assert.equal(get(page, 'Range'), i + '-' + Math.min(149, i + 11))
+        assert.equal(get(page, 'Range'), i + '-' + Math.min(149, i ? i + 23 : 11))
         for (const hit of all(page, 'Result')) {
           seen.add(get(hit, 'ServerId'))
           cold.push(encode(hit))
@@ -286,7 +286,7 @@ async function replayPages(query, inbox) {
     }
     assert.equal(units, 6035)
     console.log(
-      'PASS 150 identical Find hits in 13 cold and 4 warm pages, 14 repeat units and free terminal probes',
+      'PASS 150 identical Find hits in 7 cold and 4 warm pages, 14 repeat units and free terminal probes',
     )
   } finally {
     globalThis.fetch = original
