@@ -841,6 +841,11 @@
         max-height: 240px;
         overflow: auto;
       }
+      #audience {
+        max-width: 100%;
+        display: block;
+        margin: 8px 0 12px;
+      }
       #setup-actions {
         display: flex;
         gap: 10px;
@@ -919,10 +924,10 @@
           <path stroke="#897dfa" d="M24 21h9m-4-4v8m166 67h9m-4-4v8M298 27h9m-4-4v8" />
         </svg>
         <h1>Mail Relay</h1>
-        <p id="intro">Use your passkey to manage access to Apple Mail.</p>
+        <p id="intro">Use your passkey to manage Gmail push and device access.</p>
         <div id="pending" hidden>
           <label>Public pairing ID</label><strong id="code"></strong>
-          <p>Approve this ID with the setup command within 30 minutes. Then check approval and sign in.</p>
+          <p>Enter this ID in the setup terminal within 30 minutes, then check approval and sign in.</p>
         </div>
         <button type="button" id="unlock" disabled class="solid">Preparing sign-in…</button>
         <p class="small">Private console · 15-minute session</p>
@@ -949,7 +954,7 @@
         <div class="intro spread">
           <div>
             <h1>Mail Relay</h1>
-            <p>Manage devices and test push delivery.</p>
+            <p>Connect Gmail and set up push in your mail app.</p>
           </div>
           <button aria-label="Refresh activity" id="refresh">
             <svg><use href="#reload" /></svg><span class="wide">Refresh</span>
@@ -962,10 +967,30 @@
           <div id="accounts"></div>
           <details id="configure">
             <summary>Set up a dedicated Google Cloud project</summary>
-            <p>
-              Have a project ID from a previous attempt? Enter it below and choose <b>Resume setup</b> to
-              reuse that project and its existing resources.
+            <label
+              >Which Gmail accounts will you connect?
+              <select id="audience" form="google-form">
+                <option value="external">One or more accounts (External)</option>
+                <option value="personal">Only my Google account (Personal)</option>
+              </select>
+            </label>
+            <p id="single-account" hidden>
+              Only the creator can sign in. Google makes this choice permanent for the project. Use
+              <a
+                href="https://console.cloud.google.com/auth/overview/personal"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Google Personal setup</a
+              >
+              to create a dedicated project and a <b>Web application</b> with the redirect URI below. Download
+              the JSON and import it here to prepare the Cloud Shell script. For manual entry, enter the
+              project ID and choose <b>Resume setup</b>.
             </p>
+            <p id="multiple-accounts">
+              Choose <b>New project</b> to generate a project ID and a setup script. If you already ran the
+              script, enter the same project ID and choose <b>Resume setup</b>.
+            </p>
+            <div id="personal-client"></div>
             <label
               >Project ID
               <input
@@ -980,8 +1005,8 @@
               />
             </label>
             <div id="setup-actions">
-              <button id="show-script" class="solid">Resume setup</button>
-              <button id="new-script">New project</button>
+              <button id="new-script" class="solid">New project</button>
+              <button id="show-script" class="solid" hidden>Resume setup</button>
             </div>
             <div id="review" hidden>
               <p><b id="script-target"></b></p>
@@ -1001,22 +1026,41 @@
                 <b>Push subscription verified</b>.
               </p>
             </div>
-            <h3>Authorize Gmail</h3>
-            <ol>
-              <li>
-                In Google Auth Platform, configure an External app in Testing, add your addresses as test
-                users, and add the Gmail read-only scope. Testing grants typically expire after seven days.
-              </li>
-              <li>
-                Create a <b>Web application</b> client with this exact redirect URI<br /><code
-                  >__RELAY_ORIGIN__/oauth/google/callback</code
-                >
-              </li>
-              <li>
-                Enter the web client details below. The relay encrypts the secret and never displays it again.
-                If push is unavailable, leave the box unchecked for 15-minute checks.
-              </li>
-            </ol>
+            <div id="external-client">
+              <h3>Authorize Gmail</h3>
+              <p id="auth-links" hidden>
+                After Cloud Shell finishes, open
+                <a id="auth-project" target="_blank" rel="noopener noreferrer">Google Auth Platform</a>
+                for <b id="auth-id"></b>. Use this same project for all steps below.
+              </p>
+              <ol>
+                <li>
+                  For personal Gmail, choose <b>External</b> in Testing. In <b>Audience</b>, add your
+                  addresses as test users. In <b>Data Access</b>, add
+                  <code>https://www.googleapis.com/auth/gmail.readonly</code>. Testing grants typically expire
+                  after seven days.
+                </li>
+                <li>
+                  In <b>Clients</b>, create a <b>Web application</b> using the redirect URI below. Download
+                  the client JSON from Google or paste the client ID and secret manually.
+                </li>
+              </ol>
+              <div id="web-client">
+                <p>
+                  Authorized redirect URI<br />
+                  <code id="redirect-uri">__RELAY_ORIGIN__/oauth/google/callback</code>
+                  <button id="copy-uri" class="bare">Copy redirect URI</button>
+                </p>
+                <label
+                  >Import web client JSON (optional)<input
+                    form="google-form"
+                    id="client-file"
+                    type="file"
+                    accept=".json,application/json"
+                /></label>
+                <p class="small" id="client-status" role="status" hidden></p>
+              </div>
+            </div>
             <form id="google-form" autocomplete="off">
               <label
                 >OAuth client ID<input
@@ -1029,6 +1073,10 @@
               <label
                 >OAuth client secret<input id="secret" type="password" required autocomplete="off"
               /></label>
+              <p>
+                Enable push after Cloud Shell reports <b>Push subscription verified</b>. Leaving this
+                unchecked enables 15-minute polling.
+              </p>
               <label><input id="push" type="checkbox" />Authenticated Pub/Sub setup completed</label>
               <button class="solid">Save Google configuration</button>
             </form>
@@ -1042,8 +1090,8 @@
           </p>
         </section>
         <section class="card pad" id="access">
-          <h2>Apple Mail access</h2>
-          <p>Each login has an 8-letter username and a 16-character password. Set it up within 15 minutes.</p>
+          <h2>Mail app access</h2>
+          <p id="device-help">Connect Gmail above to create a login for your mail app.</p>
           <form id="issue" class="rowform">
             <label>Mailbox<select id="box"></select></label>
             <label
@@ -1058,6 +1106,9 @@
           </form>
           <div id="devices"></div>
         </section>
+        <details id="experiments">
+          <summary>Optional tests · Synthetic inbox and paging</summary>
+          <p>These tools use a separate test mailbox. They never send mail to Gmail.</p>
         <section id="scroll-test" class="card pad panel">
           <div class="spread">
             <h2>Scroll test</h2>
@@ -1274,7 +1325,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
             </p>
           </div>
         </div>
-        <footer>The test console uses a separate synthetic inbox. It never sends mail to Gmail.</footer>
+        </details>
       </main>
     </div>
     <dialog id="instructions" aria-labelledby="setupTitle">
@@ -1282,7 +1333,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         <h2 id="setupTitle">Connect Apple Mail</h2>
         <button class="bare" id="close" aria-label="Close">✕</button>
       </div>
-      <p id="login-help">Select your mailbox and create an app password under Apple Mail access.</p>
+      <p id="login-help">Select your mailbox and create an app password under Mail app access.</p>
       <div id="login-values" hidden>
         <div class="spread">
           <span>Username</span><button class="bare" id="copy-user" aria-label="Copy username">Copy</button>
@@ -1308,11 +1359,14 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         <li>
           Choose <b>Configure Manually</b>. Use the login above, keep SSL on and enable only <b>Mail</b>.
         </li>
-        <li>Enable Mail notifications for this account and open its Inbox once.</li>
+        <li>
+          Open the Inbox once. In <b>Settings → Apps → Mail → Notifications → Customize Notifications</b>,
+          select this account and enable <b>Alerts</b>.
+        </li>
       </ol>
       <div class="hint">
-        Keep the password private. This service has no device policy, remote wipe or outbound mail. Cancel if
-        prompted to install a profile or accept device management.
+        Keep the password private. Sending is off by default. Cancel if prompted to install a profile or
+        accept device management.
       </div>
     </dialog>
     <div hidden role="status" id="notice"></div>
@@ -1356,6 +1410,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         clearLogin()
         $('instructions').close()
         $('app').hidden = true
+        $('experiments').open = false
         $('login').hidden = false
         $('devices').replaceChildren()
         $('box').replaceChildren()
@@ -1394,7 +1449,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
           : 'Sign in with passkey'
         $('intro').textContent = challenge.join
           ? 'Only an approved passkey can manage this relay.'
-          : 'Use your passkey to manage access to Apple Mail.'
+          : 'Use your passkey to manage Gmail push and device access.'
         $('unlock').disabled = false
       }
       async function signIn() {
@@ -1434,6 +1489,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         )
         if (r.accounts.some((a) => a.id === current)) $('box').value = current
         else if (r.accounts.length > 1) $('box').value = r.accounts[1].id
+        showLoginOptions()
         $('devices').replaceChildren()
         const lastTestPhone = $('scroll-phone').value
         const testPhones = r.devices.filter((d) => d.box === 'demo' && d.state === 'Connected')
@@ -1825,6 +1881,24 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
           ),
         ].join('\n')
       }
+      function showLoginOptions() {
+        const box = $('box')
+        const demo = box.querySelector('option[value="demo"]')
+        if (!demo) return
+        const testing = $('experiments').open
+        demo.disabled = demo.hidden = !testing
+        if (!testing && box.value === 'demo') box.selectedIndex = 1
+        if (testing && !box.value) box.value = 'demo'
+        $('issue').hidden = !testing && box.options.length === 1
+        $('device-help').textContent = $('issue').hidden
+          ? 'Connect Gmail above to create a login for your mail app.'
+          : 'Choose a mailbox and set up each device within 15 minutes of creating its app password.'
+      }
+      $('experiments').ontoggle = async () => {
+        if ($('app').hidden) return
+        showLoginOptions()
+        if ($('experiments').open) await refreshTests().catch((error) => toast(error.message, true))
+      }
       async function refresh() {
         const profile = await owner('list')
         if (!profile) {
@@ -1835,7 +1909,12 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         showGoogle(profile)
         $('login').hidden = true
         $('app').hidden = false
+        if ($('experiments').open) await refreshTests()
+        else if (location.hash === '#scroll-test') $('experiments').open = true
+      }
+      async function refreshTests() {
         const r = await api('status')
+        if ($('app').hidden || !$('experiments').open) return
         scrollResults(r.scroll)
         if (location.hash === '#scroll-test') {
           $('scroll-test').scrollIntoView()
@@ -2064,7 +2143,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
               ? 'Preview blocks new Gmail actions. Use disposable messages to check swipe behavior in Recent activity.'
               : !p.ready
                 ? p.legacyInbox
-                  ? 'Inbox has not synced. Under Apple Mail access, choose Reload Inbox for this phone. Open the Exchange Inbox, pull down, then refresh this dashboard.'
+                  ? 'Inbox has not synced. Under Mail app access, choose Reload Inbox for this phone. Open the Exchange Inbox, pull down, then refresh this dashboard.'
                   : 'Open the Exchange Inbox, pull down, then refresh this dashboard.'
                 : !twoWay
                   ? 'Enable two-way sync above before granting more permissions.'
@@ -2249,7 +2328,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
                     's heartbeat.'
                   : paired
                     ? 'Mail can pause push while syncing. Check recent activity, then refresh.'
-                    : 'Choose this address under Apple Mail access to set up your phone.'
+                    : 'Choose this address under Mail app access to set up your phone.'
               renderActivity(
                 h.events,
                 [sendSummary(h.pilot), draftSummary(h.pilot)].filter(Boolean).join('\n'),
@@ -2307,10 +2386,79 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         $('script-target').textContent = ''
         $('review').hidden = true
         $('copy-script').textContent = 'Copy for Cloud Shell'
-        $('new-script').hidden = !!$('project').value.trim()
+        const project = $('project').value.trim()
+        const valid = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)
+        const personal = $('audience').value === 'personal'
+        $('single-account').hidden = !personal
+        $('multiple-accounts').hidden = personal
+        $('external-client').hidden = personal
+        $(personal ? 'personal-client' : 'external-client').append($('web-client'))
+        $('new-script').hidden = personal || !!project
+        $('show-script').hidden = !project
+        $('auth-links').hidden = !valid
+        $('auth-id').textContent = valid ? project : ''
+        $('auth-project').href = valid
+          ? 'https://console.cloud.google.com/auth/overview?project=' + project
+          : ''
+        if (!$('client').value) $('client-status').hidden = true
+        $('copy-uri').textContent = 'Copy redirect URI'
         $('push').checked = false
       }
-      $('project').oninput = resetReview
+      $('audience').onchange = () => {
+        $('project').value = ''
+        $('project').oninput()
+      }
+      $('project').oninput = () => {
+        $('client').value = ''
+        $('secret').value = ''
+        resetReview()
+      }
+      bind('copy-uri', async () => {
+        await navigator.clipboard.writeText($('redirect-uri').textContent)
+        $('copy-uri').textContent = 'Copied'
+      })
+      $('client-file').onchange = async () => {
+        const input = $('client-file')
+        const file = input.files[0]
+        const mode = $('audience').value
+        if (!file) return
+        const project = $('project').value.trim()
+        input.value = ''
+        $('client').value = ''
+        $('secret').value = ''
+        $('client-status').hidden = true
+        try {
+          if (file.size > 65536) throw Error()
+          const web = JSON.parse(await file.text()).web
+          if ($('app').hidden || $('project').value.trim() !== project || mode !== $('audience').value) return
+          if (
+            typeof web?.project_id !== 'string' ||
+            !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(web.project_id) ||
+            (project ? web.project_id !== project : mode !== 'personal') ||
+            !Array.isArray(web.redirect_uris) ||
+            !web.redirect_uris.includes($('redirect-uri').textContent) ||
+            typeof web.client_id !== 'string' ||
+            !web.client_id.endsWith('.apps.googleusercontent.com') ||
+            typeof web.client_secret !== 'string' ||
+            !web.client_secret
+          )
+            throw Error()
+          if (!project) {
+            $('project').value = web.project_id
+            resetReview()
+          }
+          $('client').value = web.client_id
+          $('secret').value = web.client_secret
+          $('client-status').textContent =
+            'Project and redirect URI match. Save to store the encrypted secret.'
+        } catch {
+          $('client-status').textContent =
+            'Choose a Google web client JSON file with this project ID and redirect URI.'
+        }
+        $('client-status').hidden = false
+        if (mode === 'personal' && !project && $('client').value)
+          await reviewScript(false).catch((error) => toast(error.message, true))
+      }
       async function reviewScript(create) {
         const field = $('project')
         if (create) {

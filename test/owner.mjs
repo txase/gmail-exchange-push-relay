@@ -45,6 +45,10 @@ export async function authorize(origin, enroll) {
         },
       })
     })
+    let testRequests = 0
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/status') testRequests++
+    })
     await page.goto(origin)
     await page.click('#unlock')
     await page.waitForFunction(
@@ -87,13 +91,57 @@ export async function authorize(origin, enroll) {
     }
     await page.setViewportSize({ width: 390, height: 844 })
     await page.fill('#project', 'mail-relay-local')
-    await page.fill('#client', '1234567-abcdefghi.apps.googleusercontent.com')
-    await page.fill('#secret', 'local-secret-123456789')
+    assert.equal(
+      await page.getAttribute('#auth-project', 'href'),
+      'https://console.cloud.google.com/auth/overview?project=mail-relay-local',
+    )
+    await page.click('#copy-uri')
+    const redirect = await page.evaluate(() => window.copied)
+    assert.equal(redirect, 'https://relay.example.com/oauth/google/callback')
+    const web = {
+      project_id: 'mail-relay-local',
+      redirect_uris: [redirect],
+      client_id: '1234567-abcdefghi.apps.googleusercontent.com',
+      client_secret: 'local-secret-123456789',
+    }
+    for (const patch of [{ project_id: 'wrong' }, { redirect_uris: [redirect + '/'] }, {}]) {
+      await page.setInputFiles('#client-file', {
+        name: 'client.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify({ web: { ...web, ...patch } })),
+      })
+      await page.waitForSelector('#client-status')
+      assert.equal(await page.inputValue('#secret'), Object.keys(patch).length ? '' : web.client_secret)
+    }
+    assert.equal(await page.inputValue('#client'), web.client_id)
+    console.log('PASS project-specific Google setup, redirect copy and checked web client import')
+    await page.selectOption('#audience', 'personal')
+    assert.equal(await page.inputValue('#secret'), '')
+    assert(await page.isHidden('#new-script'))
+    assert(await page.isVisible('#copy-uri'))
+    await page.setInputFiles('#client-file', {
+      name: 'personal.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ web })),
+    })
+    await page.waitForSelector('#script')
+    assert.equal(await page.inputValue('#project'), web.project_id)
+    assert.equal(await page.inputValue('#secret'), web.client_secret)
+    assert.match(await page.textContent('#script'), /^bash -s -- mail-relay-local <</)
+    assert(await page.isHidden('#auth-project'))
+    console.log('PASS personal OAuth client import resumes its existing project')
     await page.check('#push')
     await page.click('#google-form button')
     await page.waitForSelector('#connect')
     assert.equal(await page.inputValue('#secret'), '')
     console.log('PASS setup script, Gmail configuration and responsive console')
+    assert.equal(testRequests, 0)
+    assert(await page.isHidden('#issue'))
+    await page.click('#experiments > summary')
+    await page.waitForSelector('#scroll-setup')
+    assert.equal(testRequests, 1)
+    assert.equal(await page.inputValue('#box'), 'demo')
+    console.log('PASS demo requests and test login stay out of Gmail setup until explicitly opened')
     await page.fill('#device', 'iPhone')
     await page.click('#issue button')
     await page.waitForSelector('#password')
@@ -200,6 +248,7 @@ export async function authorize(origin, enroll) {
     assert.equal((await check(alt.user, alt.password, 'Other')).status, 401)
     console.log('PASS passkey pairing, sign-in, origin, mailbox and device binding, revocation during Ping')
     assert.equal((await post('reload', { user }, headers)).status, 400)
+    await page.click('#experiments > summary')
     const real = { id: 'gmail-local', email: 'long-test-address-for-mobile-layout@example.org' }
     const device = { user: 'abcdwxyz', label: 'Test iPhone', box: real.id, state: 'Connected' }
     await page.route('**/owner/list', (route) =>
@@ -260,6 +309,7 @@ export async function authorize(origin, enroll) {
     })
     await page.click('#refresh')
     await page.locator('#accounts').getByText('Listening', { exact: true }).waitFor()
+    assert.equal(await page.inputValue('#box'), real.id)
     assert.match(await page.textContent('#accounts'), /Watch active/)
     assert.match(await page.textContent('#accounts'), /2 unread out of 12 synced/)
     assert.match(await page.textContent('#accounts'), /30 unread in Gmail Inbox/)

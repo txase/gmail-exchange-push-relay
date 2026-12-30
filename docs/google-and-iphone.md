@@ -1,20 +1,56 @@
-# Connect Gmail and Apple Mail
+# Connect Gmail and your mail app
 
-[Deploy the relay and enroll your passkey](deployment.md) first. Replace `relay.example.com` throughout with the hostname in your own dashboard. Start with a test mailbox.
+[Deploy Mail Relay and approve your passkey](deployment.md) first. Open **Gmail → Set up a dedicated Google Cloud project** on your own relay. Use a computer for Google setup. Start with a test mailbox.
 
-## Connect Google
+## 1. Choose how many accounts you need
 
-Use a Google account permitted to create projects. The Google setup is easiest on a desktop. The relay does not need an administrator login to Google Cloud.
+**This choice is permanent for the Google project.** Use one of the two paths below. If you might add another Gmail address later, choose External now.
 
-1. Sign in to **Google setup in Mail Relay**. For a project created by a previous attempt, type its project ID and choose **Resume setup**. For a first installation only, use **New project** and keep the generated ID. Review the selected project and script, select **Copy for Cloud Shell**, then paste the whole block into [Cloud Shell](https://shell.cloud.google.com/) with the intended Google account. The dashboard fills in the hostname in `scripts/google-cloud.sh`. Use the generated block so the callback and subscription point to your instance. No default project is changed.
-2. The script enables Gmail, IAM and Pub/Sub. It creates a topic called `gmail-relay` and gives Gmail's push identity publisher access to this topic. It creates a dedicated push service account and lets the project's Pub/Sub service agent mint tokens for that identity. The subscription is `gmail-relay-push`. Its endpoint and OIDC audience must both be `https://relay.example.com/push/gmail`. The script does not link billing. If Google requires billing for Pub/Sub, leave authenticated push unchecked. Once Gmail API access is available, this mode checks every 15 minutes. Cloudflare Free and Google Cloud terms are separate.
-3. Follow the printed Google Auth Platform link for the new project. Configure the app name and contact details. Choose an External audience in Testing for personal Gmail. Add each intended address as a test user. Under Data Access, add `https://www.googleapis.com/auth/gmail.readonly` for the initial connection. This is a restricted scope that gives the relay read access to the mailbox, including attachments. The implementation fetches an Inbox window. Testing-mode refresh tokens typically expire in seven days. Reconnect the same Google address when required.
-4. Under Clients, create a **Web application**. Use the exact authorized redirect URI below, with no trailing slash.
+### One Google account only
 
-   `https://relay.example.com/oauth/google/callback`
+1. Select **Only my Google account (Personal)**. Click **Copy redirect URI**.
+2. Follow the [Google Personal setup](https://console.cloud.google.com/auth/overview/personal) link. Use a new dedicated project, choose **Web application** and paste the URI under **Authorized redirect URIs**. Complete Google's prompts and download the client JSON while the secret is visible.
+3. Select that file under **Import web client JSON**. The dashboard checks the redirect URI, fills in the project ID and credentials and prepares a Cloud Shell script for this existing project. If entering credentials manually, type Google's project ID and click **Resume setup**.
 
-5. Enter the project ID, OAuth client ID and client secret in the signed-in relay. Check **Authenticated Pub/Sub setup completed** only if the subscription and its permissions were created. Keep credentials out of chat, command arguments, screenshots and source control.
-6. Select **Connect Gmail** and authorize one address at Google. Repeat for other accounts. A successful connection lists the Google-confirmed email. A watch is renewed daily and each successful snapshot schedules another check in 30 minutes while a watch is active. Another update can move that deadline. An expired or inactive watch uses a 15-minute interval. **Watch active** confirms that Google accepted the watch. A real delivery test is still needed to establish end-to-end push.
+[Google's Personal mode](https://support.google.com/cloud/answer/15544987#personal-mode-onboarding) avoids the seven-day test-user expiry. Even other owners of that project cannot authorize a second account. If the option is unavailable or you want more accounts, use the External path with a new project.
+
+### One or more Google accounts
+
+Keep **One or more accounts (External)** selected. Choose **New project** to generate an ID and a script. Save the ID for retries. If the project already exists, enter its ID and choose **Resume setup**.
+
+## 2. Run the Cloud Shell script once per project
+
+Review the generated block and choose **Copy for Cloud Shell**. Paste it into [Google Cloud Shell](https://shell.cloud.google.com/) signed in as the project owner. Wait for **Push subscription verified**. If interrupted after project creation, reuse the ID with **Resume setup**.
+
+The script enables Gmail, IAM and Pub/Sub. It creates a `gmail-relay` topic, grants Gmail publisher access, creates a dedicated push service account and allows the project's Pub/Sub service agent to mint tokens for it. The `gmail-relay-push` subscription uses your relay's HTTPS URL ending in `/push/gmail` for both the endpoint and the OIDC audience. The OAuth client, Gmail watch and topic must use the same project.
+
+The script leaves billing, location policy and your default project unchanged. If Google requires billing or blocks Pub/Sub, Gmail API access alone supports 15-minute polling. Push requires the authenticated subscription. [Google Pub/Sub pricing](https://cloud.google.com/pubsub/pricing) is separate from Cloudflare.
+
+### External projects only
+
+1. Return to **Authorize Gmail** in the dashboard and click the project-specific **Google Auth Platform** link. The script has already created the project.
+2. Enter the app name and contact details. Choose **External** for personal Gmail and leave the app in **Testing**. Under **Audience**, add each address as a test user. In **Data Access**, add `https://www.googleapis.com/auth/gmail.readonly`.
+3. Under **Clients**, create a **Web application**. Paste the dashboard's **Copy redirect URI** value under **Authorized redirect URIs**, with no extra slash. Download the client JSON while the secret is visible. Import it in the relay or enter the client ID and secret manually.
+
+Google's [External Testing refresh tokens](https://developers.google.com/identity/protocols/oauth2#expiration) for Gmail typically expire after seven days. Reconnect each address when required. Review Google's [verification requirements](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification) before changing publishing status. A Workspace administrator can also restrict Gmail access.
+
+## 3. Connect Gmail
+
+1. In the relay, check **Authenticated Pub/Sub setup completed** only after the script verifies the subscription. Select **Save Google configuration**. The browser reads the JSON locally. The relay receives the selected values on save and encrypts the secret. Keep the downloaded file private and outside the checkout.
+2. Select **Connect Gmail**, sign in at Google and approve the requested access. For Personal mode, use the account that created the app. The initial read-only permission covers the mailbox and attachments. The relay starts with an Inbox window. For External projects, repeat for other test users with **Add or reconnect read-only**.
+3. Verify the correct address and **Watch active**, then [add your mail app](#add-your-mail-app). This status means Google accepted the [Gmail watch](https://developers.google.com/workspace/gmail/api/guides/push). Verify actual push with a new message. The relay renews the watch daily and schedules a fallback check 30 minutes after the latest successful snapshot while the watch is active. Inactive watches use a 15-minute interval.
+
+## Add your mail app
+
+Use **Microsoft Exchange** with manual setup, the displayed hostname and the generated login. If asked for a server path, the ActiveSync endpoint is `/Microsoft-Server-ActiveSync`. Apple Mail on iPhone is the tested client. Exchange Web Services and clients requiring Microsoft 365 sign-in are outside the scope of this relay.
+
+### Apple Mail on iPhone
+
+1. Choose the Gmail address in **Mail app access** and name the phone. Create one app password for this device and this mailbox. New usernames contain eight lowercase letters. The 16-character password contains an uppercase letter, a lowercase letter, a digit and a symbol. Use **Copy** beside each value, or type the four password groups with no spaces. Copy the password before closing the dialog. The initial device binding must happen within 15 minutes. If you lose the password, revoke that login and issue another.
+2. In Settings → Apps → Mail → Mail Accounts → Add Account, choose **Microsoft Exchange**. Use the address shown in the dialog and **Configure Manually**. Use the displayed server hostname without `https://`, SSL on, Domain blank, and the generated username and password. Do not use the Google password. Leave only Mail enabled. No profile installation, remote wipe or management enrollment is required.
+3. Open the Inbox once. Allow Mail notifications in iOS. Under **Settings → Apps → Mail → Notifications → Customize Notifications**, select the relay account and turn on **Alerts**. The relay pushes changes to Mail via Exchange ActiveSync Ping. iOS controls how alerts appear. Do not force-quit Mail.
+4. For a clean test, have a new uniquely titled message with a small PDF arrive at one linked account while the iPhone is locked. Refresh the dashboard, expand **Recent activity** under that Gmail address and verify that only the intended Inbox changed. Open the PDF and save it to Files. **Sync now** is a manual diagnostic. The test composer always targets the synthetic mailbox.
+5. **Revoke** removes one login and closes its waiting Ping. **Disconnect** drops local access, mail cursors and all device logins for that mailbox. Remove the Exchange account on the phone to clear local copies. To revoke the Google grant too, remove Mail Relay from [Google account connections](https://myaccount.google.com/connections). A disconnected Gmail watch can continue until it expires. The relay ignores events for disconnected addresses.
 
 ## If Google sends you back to the dashboard without a mailbox
 
@@ -25,11 +61,3 @@ Open the dashboard again, choose **Connect Gmail** and complete approval in the 
 New projects can briefly report that no region is allowed while Google initializes the project's location policy. **Resume setup** retries this specific failure for up to 210 seconds of backoff. A successful run confirms the subscription topic, push endpoint, service account and OIDC audience. Repeating the resume command checks resources, reasserts the necessary IAM bindings, and avoids duplicate projects or subscriptions.
 
 If the location error persists, read the project's effective policy with `gcloud org-policies describe gcp.resourceLocations --project=PROJECT_ID --effective`. The script also prints a link to the policy in Google Cloud Console. Consult the project administrator for a genuine restriction. No billing or location-policy changes are needed to retry. See [Pub/Sub resource location restrictions](https://docs.cloud.google.com/pubsub/docs/resource-location-restriction). An accepted subscription still requires a live watch and delivery test.
-
-## Add the iPhone
-
-1. Choose the Gmail address in **Apple Mail access** and name the phone. Create one app password for this device and this mailbox. New usernames contain eight lowercase letters. The 16-character password contains an uppercase letter, a lowercase letter, a digit and a symbol. Use **Copy** beside each value, or type the four password groups with no spaces. Copy the password before closing the dialog. The initial device binding must happen within 15 minutes. If you lose the password, revoke that login and issue another.
-2. In Settings → Apps → Mail → Mail Accounts → Add Account, choose **Microsoft Exchange**. Use the address shown in the dialog and **Configure Manually**. Use your own server (for example, `relay.example.com`), SSL on, Domain blank, and the generated username and password. Do not use the Google password. Leave only Mail enabled. No profile installation, remote wipe or management enrollment is required.
-3. Open the Inbox once. Allow Mail notifications in iOS. Under **Settings → Apps → Mail → Notifications → Customize Notifications**, select the relay account and turn on **Alerts**. The relay pushes changes to Mail via Exchange ActiveSync Ping. iOS controls how alerts appear. Do not force-quit Mail.
-4. For a clean test, have a new uniquely titled message with a small PDF arrive at one linked account while the iPhone is locked. Refresh the dashboard, expand **Recent activity** under that Gmail address and verify that only the intended Inbox changed. Open the PDF and save it to Files. **Sync now** is a manual diagnostic. The test composer always targets the synthetic mailbox.
-5. **Revoke** removes one login and closes its waiting Ping. **Disconnect** drops local access, mail cursors and all device logins for that mailbox. Remove the Exchange account on the phone to clear local copies. To revoke the Google grant too, remove Mail Relay from [Google account connections](https://myaccount.google.com/connections). A disconnected Gmail watch can continue until it expires. The relay ignores events for disconnected addresses.

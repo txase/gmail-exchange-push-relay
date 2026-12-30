@@ -37,7 +37,7 @@ Use the refresh arrow at the top of the **dashboard**. The status is a snapshot.
 - **Apple Mail push** shows **Listening** while at least one connection is waiting for Inbox changes. **No open Ping** can appear briefly during sync, reconnects or a network change. **Paired** only means a login has been bound to a device.
 - For a background delivery test, leave Mail running in the background, lock the phone and have someone send a fresh message from a different address. Wait without opening Mail or using **Sync now**. Afterward, refresh the dashboard and check for a Google push with changes, a Ping reporting changes and a Sync returning changes. A fetch can follow automatically. Only the phone can confirm an alert appeared.
 - If the Inbox is stale, pull down in the Exchange Inbox. The relay refreshes Gmail's ID list on change requests when the last check is at least 10 seconds old. **Sync now** forces a Gmail check. It cannot force iOS to display a message.
-- If Mail still shows an empty Inbox while the relay lists recent messages, **Apple Mail access** → **Reload Inbox** requests one new Inbox sync for the chosen paired login. Apple Mail may discard changes stored only on the phone. The operation does not change Gmail, other logins or passwords. Skip this step when Mail is working.
+- If Mail still shows an empty Inbox while the relay lists recent messages, **Mail app access** → **Reload Inbox** requests one new Inbox sync for the chosen paired login. Apple Mail may discard changes stored only on the phone. The operation does not change Gmail, other logins or passwords. Skip this step when Mail is working.
 
 ### Investigate a missing iPhone alert
 
@@ -106,7 +106,7 @@ Compare the affected message with Gmail in a browser first. Mail can show a tent
 
 If the preview stays at **waiting for Mail to sync the Inbox** or shows the wrong Inbox, leave the preview on and keep moves disabled. Make sure there are no unsent messages or pending local edits. A rebuild can discard changes that exist only on the phone.
 
-1. In **Apple Mail access**, choose **Reload Inbox** once for the affected Gmail login. This updates an older preview to use the original Inbox identifier. The request keeps the other folder views, permissions and saved unread list intact. It makes no changes to Gmail.
+1. In **Mail app access**, choose **Reload Inbox** once for the affected Gmail login. This updates an older preview to use the original Inbox identifier. The request keeps the other folder views, permissions and saved unread list intact. It makes no changes to Gmail.
 2. Open this Exchange account's **Inbox** and pull down once. Let it finish. Compare recent subjects with Gmail without opening unread messages. Check Archive separately, then return to Inbox.
 3. Refresh the dashboard. **Folders and sending** should show an Inbox message count. Once Mail is idle, check **Apple Mail push** for **Listening**. If the Inbox is still wrong, copy fresh **Recent activity** before attempting any mail actions. The new log distinguishes Inbox, Archive, other folders and requests to refresh the folder list.
 
