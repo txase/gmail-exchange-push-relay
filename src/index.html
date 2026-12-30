@@ -1637,6 +1637,13 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
                 : 'Automatic for eligible new drafts'),
         ].join(' · ')
       }
+      function findEstimate(f) {
+        return (
+          '~' + f.units + ' Gmail units so far · ' + f.baseline + ' without reuse or grouping · ' +
+          f.reused + ' cached · ' + f.threads + (f.threads === 1 ? ' thread read' : ' thread reads') +
+          (f.fallbacks ? ' · ' + f.fallbacks + (f.fallbacks === 1 ? ' fallback' : ' fallbacks') : '')
+        )
+      }
       function activityPanel(details, delivery = false) {
         const title = delivery ? 'Inbox delivery' : 'Recent activity'
         const list = details.querySelector('.log')
@@ -2298,6 +2305,12 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
                       : ' · More available')
                 : 'Inbox paging · Waiting for Apple Mail to sync the date range'
               counts.append(summary)
+              const lastFind = h.events.find((e) => e.action === 'Find')
+              if (lastFind?.find) {
+                const quota = document.createElement('div')
+                quota.textContent = 'Search quota · ' + at(lastFind.time) + ' · ' + findEstimate(lastFind.find)
+                counts.append(quota)
+              }
               saved = !!h.backup
               recovery.hidden = false
               recovery.querySelector('.small').textContent = saved
@@ -2330,7 +2343,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
                     ? 'Mail can pause push while syncing. Check recent activity, then refresh.'
                     : 'Choose this address under Mail app access to set up your phone.'
               renderActivity(
-                h.events,
+                h.events.map((e) => e.find ? { ...e, note: e.note + ' · ' + findEstimate(e.find) } : e),
                 [sendSummary(h.pilot), draftSummary(h.pilot)].filter(Boolean).join('\n'),
               )
               if (h.delivery) {

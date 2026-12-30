@@ -207,7 +207,16 @@ Choose an older message that still has Gmail’s Inbox label. In the relay Inbox
 
 The paired folder trial accepts the newer Find command used by Apple Mail without negotiating full ActiveSync 16.1 support. It searches Gmail independently of the phone’s sync window. Try words, quoted phrases or simple filters such as `subject:invoice` and `from:person@example.org`. The relay also accepts `before:YYYY-MM-DD` and `after:YYYY-MM-DD` when Mail passes them through. Gmail interprets dates at midnight Pacific time and matches words differently from Exchange. A trailing wildcard is treated as a word search. Complex expressions, directory lookups and recursive searches under a parent label are unsupported.
 
-Find requests use the existing Gmail grant. A new nonempty search uses two Gmail ID lists, one for matches and one for attachment indicators. Each page retrieves metadata for up to four results. Some responses omit the preview text. Full messages and attachment bytes are fetched on request. Under [Google’s published quotas](https://developers.google.com/workspace/gmail/api/guides/quotas), the first 100 matches cost about 2,010 units before opens, retries and other sync activity. The standard per-user allowance is 6,000 units per minute. If the log reports a Gmail quota limit, let the account rest for a minute before retrying. Search results use temporary IDs for viewing only. Searches share the existing six-list cache and five-minute lifetime. Repeat the search if a result expires.
+Find uses the existing Gmail grant. Gmail selects the matches and their order. A second list supplies the attachment indicators. The relay returns up to four results per page and requests bodies and attachment bytes separately when Mail asks. Search results are for viewing only. The relay keeps six result lists with temporary IDs that expire after five minutes. Repeat a search if a result expires.
+
+### Checking search quota
+
+Refresh the dashboard and look for **Search quota** below **Inbox paging**. **Copy recent activity** includes the same estimates on each Find line. Each figure is cumulative through that page of the search. Use the last figure for that search. Adding the lines together would count earlier pages more than once.
+
+- **Gmail units** estimates the API calls for completed Find pages using [Google's published rates](https://developers.google.com/workspace/gmail/api/guides/quotas). It excludes failed pages, regular sync, opening messages and downloading attachments. The standard allowance is 6,000 units per user per minute across the project. If Gmail reports a limit, wait a minute before retrying.
+- **Without reuse or grouping** estimates the same pages with individual metadata reads. With 100 hits this usually comes to 2,010 units. Unrelated messages on a cold cache may see little or no savings.
+- **Cached** counts previews reused from sync, a prior search or an earlier conversation read. Each mailbox holds up to 200 previews in memory for up to five minutes of reuse. Hibernation discards them. The relay checks Gmail's current history ID before using cached results and invalidates changed messages. Incomplete or expired history clears the cache.
+- **Thread reads** counts requests for conversation metadata when the requested range includes at least three uncached matches from one conversation. Only matching message IDs qualify. Incomplete results or responses over 256 KiB can require individual reads, shown as **fallbacks**. Gmail sometimes omits preview text.
 
 ## Pilot boundaries
 

@@ -10,7 +10,7 @@ The operator controls infrastructure that can process email content and OAuth cr
 
 ## Storage and revocation
 
-The relay retains Gmail IDs, sync progress, account addresses, encrypted grants and folder metadata, search result IDs, short activity logs and any saved unread recovery list. Message bodies and attachments pass through Worker memory. The demo mailbox separately stores its test messages. Keep observability off for requests that may include tokens, addresses and message content.
+The relay retains Gmail IDs, sync progress, account addresses, encrypted grants and folder metadata, search result IDs, short activity logs and any saved unread recovery list. Each mailbox can reuse up to 200 search previews for five minutes. Headers, snippets and conversation mappings stay in memory and disappear on hibernation. Search diagnostics store counts without search terms or message contents. Message bodies and attachments pass through Worker memory. The demo mailbox separately stores its test messages. Keep observability off for requests that may include tokens, addresses and message content.
 
 Use **Revoke** for a lost phone login. Use **Disconnect** to remove a mailbox from the relay and review access in your Google account. To report an issue, omit access tokens, login details, message content, exported unread IDs and private logs.
 

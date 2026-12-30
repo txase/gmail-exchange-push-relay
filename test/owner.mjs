@@ -288,7 +288,13 @@ export async function authorize(origin, enroll) {
               device: 'private-device',
               subject: 'hidden-text',
             },
-            ...Array.from({ length: 45 }, (_, i) => ({
+            {
+              time: now - 1,
+              action: 'Find',
+              note: 'Inbox · 1–4 of 4',
+              find: { units: 51, baseline: 90, reused: 1, threads: 1, fallbacks: 0 },
+            },
+            ...Array.from({ length: 44 }, (_, i) => ({
               time: now - i - 1,
               action: 'Ping',
               note: i === 0 ? 'Label #ABCDEF12 · Gmail checked · 1 removed' : 'Heartbeat complete',
@@ -313,6 +319,7 @@ export async function authorize(origin, enroll) {
     assert.match(await page.textContent('#accounts'), /Watch active/)
     assert.match(await page.textContent('#accounts'), /2 unread out of 12 synced/)
     assert.match(await page.textContent('#accounts'), /30 unread in Gmail Inbox/)
+    assert.match(await page.textContent('#accounts .counts'), /Search quota · .*~51 Gmail units/)
     await page.getByText('Include older unread', { exact: true }).waitFor()
     await page.getByText('Enable two-way sync', { exact: true }).waitFor()
     assert.match(
@@ -362,6 +369,9 @@ export async function authorize(origin, enroll) {
     assert.equal(lines.length, 51)
     assert(!report.includes(privateLabel))
     assert(report.includes('Label #ABCDEF12 · Gmail checked · 1 removed'))
+    assert(
+      report.includes('~51 Gmail units so far · 90 without reuse or grouping · 1 cached · 1 thread read'),
+    )
     assert(lines[1].endsWith(' · Sync · 2 changes returned · more available'))
     assert(lines[50].endsWith(' · Preview · Archive · blocked'))
     assert(lines[49].endsWith(' · Preview · Move to label · blocked'))
