@@ -72,7 +72,7 @@ globalThis.fetch = async (input, init) => {
   )
     throw Error('Unexpected outbound request')
   const path = url.pathname.split('/me/')[1]
-  if (path === 'profile') return json({ emailAddress: who + '@example.org' })
+  if (path === 'profile') return json({ emailAddress: who + '@example.org', historyId: '600' })
   if (path === 'watch' && req.method === 'POST')
     return json({ expiration: String(Date.now() + 6 * 86400000) })
   if (testing() && token === 'edit-one') return fakeGmail(path, req, url)

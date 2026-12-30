@@ -32,6 +32,7 @@ import {
   protocolVersion,
 } from './draft-status.ts'
 import { Pilot, isCompose, invalidate, resetViews, pendingView, knownReads } from './pilot.ts'
+import { FindCache, type FindUsage } from './find-cache.ts'
 import { FindFailure } from './find.ts'
 import {
   affected,
@@ -103,7 +104,7 @@ type Health = {
   failed?: boolean
   notified?: number
 }
-type Entry = { time: number; action: string; note: string; device: string }
+type Entry = { time: number; action: string; note: string; device: string; find?: FindUsage }
 type Scheduled = { due: number; draft: Draft }
 type Listener = { device: string; boot: string; start: number; folders: string[]; seconds: number }
 const base = {
@@ -183,9 +184,9 @@ export class Mailbox extends DurableObject<Env> {
     }
     return s
   }
-  private log(action: string, note: string, device = '') {
+  private log(action: string, note: string, device = '', find?: FindUsage) {
     const list = this.kv.get<Entry[]>('events') ?? []
-    list.unshift({ time: Date.now(), action, note, device: device.slice(0, 6) })
+    list.unshift({ time: Date.now(), action, note, device: device.slice(0, 6), ...(find && { find }) })
     this.kv.put('events', list.slice(0, 50))
   }
   private opened(device?: string) {
@@ -330,6 +331,11 @@ export class Mailbox extends DurableObject<Env> {
     this.log('Delivery', 'Message added to Inbox' + (info(msg) ? ' · attachment included' : ''))
     return this.wake(s)
   }
+  private previews?: FindCache
+  private resetViews() {
+    this.previews = undefined
+    resetViews(this.kv)
+  }
   private queue: Promise<void> = Promise.resolve()
   private updating = false
   private accessToken?: { value: string; until: number; blob: string }
@@ -351,7 +357,8 @@ export class Mailbox extends DurableObject<Env> {
       )
     const trial = this.trial()
     const inbox = trial ? this.kv.get<View>(folderKey(inboxFolder(trial))) : undefined
-    const events = (this.kv.get<Entry[]>('events') ?? []).map(({ time, action, note }) => ({
+    const events = (this.kv.get<Entry[]>('events') ?? []).map(({ time, action, note, find }) => ({
+      ...(find && { find }),
       time,
       action,
       note,
@@ -604,6 +611,7 @@ export class Mailbox extends DurableObject<Env> {
       const prior = this.kv.get<State>('mail')
       if (grant.modify && (!current || prior?.mailbox !== grant.email)) return json({}, 409)
       const oldHealth = this.health()
+      this.previews = undefined
       this.kv.put('connection', connection)
       this.cacheToken(connection, data.token)
       const result = await this.update(connection, undefined, true)
@@ -666,7 +674,7 @@ export class Mailbox extends DurableObject<Env> {
       }
       if (data.mode === 'off') {
         this.kv.delete('pilot')
-        resetViews(this.kv)
+        this.resetViews()
         this.log('Trial', 'Inbox-only mode restored')
       } else {
         if (
@@ -707,7 +715,7 @@ export class Mailbox extends DurableObject<Env> {
           limit: data.limit!,
         }
         if (!prior) {
-          resetViews(this.kv)
+          this.resetViews()
           this.kv.put('trialInboxReload', true)
         }
         if (prior?.drafts !== next.drafts || prior?.user !== next.user) {
@@ -811,11 +819,12 @@ export class Mailbox extends DurableObject<Env> {
         drafts: false,
         draftVersion: undefined,
       })
-      resetViews(this.kv)
+      this.resetViews()
       this.hierarchyChanged(mode.device)
     }
   }
   private async clearMailbox() {
+    this.previews = undefined
     this.accessToken = undefined
     for (const ws of this.opened()) ws.close(1008, 'disconnected')
     this.kv.delete('connection')
@@ -1103,7 +1112,7 @@ export class Mailbox extends DurableObject<Env> {
       if (this.experiment(id)) this.kv.delete('scroll')
       if (this.trial(id)) {
         this.kv.delete('pilot')
-        resetViews(this.kv)
+        this.resetViews()
       }
       this.kv.delete(inboxKey(id))
       this.kv.delete('pagingSummary')
@@ -1144,6 +1153,7 @@ export class Mailbox extends DurableObject<Env> {
         if (mode) {
           const run = async () => {
             const pilot = new Pilot({
+              previews: (this.previews ??= new FindCache(this.kv.get<string>('history'))),
               signal,
               mode,
               device: id,
@@ -1160,7 +1170,7 @@ export class Mailbox extends DurableObject<Env> {
               email: state.mailbox!,
               vault: this.env.VAULT_KEY,
               context: connection.id,
-              log: (action, note) => this.log(action, note, id),
+              log: (action, note, find) => this.log(action, note, id, find),
             })
             try {
               const result = await pilot.run(n, cmd, url.searchParams.get('multi') === 'true')

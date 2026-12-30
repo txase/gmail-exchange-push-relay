@@ -9,8 +9,9 @@ import {
   type MailSearch,
   type Tree,
 } from './folders.ts'
-import { ConnectionFailure, GmailHttpError, GmailNotFound, TooLarge } from './google.ts'
-import { inView, preview } from './inbox.ts'
+import { ConnectionFailure, GmailHttpError, TooLarge } from './google.ts'
+import { FindCache, usageForLists, type FindUsage } from './find-cache.ts'
+import { inView } from './inbox.ts'
 import { A, E, I } from './mail.ts'
 
 const F = page(25)
@@ -93,11 +94,14 @@ export async function findMail(
   tree: Tree,
   cache: SyncKvStorage,
   current: () => void,
+  previews: FindCache,
 ) {
-  const invalid = (note: string) => ({ result: F('Find', F('Status', 2)), note })
+  let usage: FindUsage | undefined
+  const invalid = (note: string) => ({ result: F('Find', F('Status', 2)), note, usage })
   const respond = (status: number, note: string, ...items: (Tag | undefined)[]) => ({
     result: F('Find', F('Status', 1), F('Response', I('Store', 'Mailbox'), F('Status', status), ...items)),
     note,
+    usage,
   })
   const execute = sub(n, 'ExecuteSearch')
   const criterion = sub(execute, 'MailBoxSearchCriterion')
@@ -142,6 +146,7 @@ export async function findMail(
   const key = 'search:f' + hash(JSON.stringify([id, folder?.id, terms])).slice(0, 16)
   let entry = cache.get<MailSearch>(key)
   if (entry && entry.when <= Date.now() - searchLifetime) entry = undefined
+  if (entry?.usage) usage = { ...entry.usage }
   // Mail may probe once past the last page even after receiving Total.
   // Return an empty success without waking Gmail or dropping earlier hits.
   const available = entry?.ids.filter(Boolean).length
@@ -157,7 +162,10 @@ export async function findMail(
   const access = await token()
   if (!entry) {
     const label = folder?.label ?? ''
-    const { ids, more } = await request('List matches', listPage(access, label, limit, '', terms))
+    const { ids, more, threads } = await request(
+      'List matches',
+      listPage(access, label, limit, '', terms, true),
+    )
     // Metadata lacks the MIME tree. One extra ID list preserves paperclips
     // without charging for a full message read on every result.
     const files = new Set(
@@ -176,22 +184,19 @@ export async function findMail(
       folder: 's' + hash(JSON.stringify([key, ids])).slice(0, 16),
       collections: {},
     }
+    usage = usageForLists(ids.length ? 2 : 1)
+    previews.associate(entry.folder, threads)
   }
   // A message can leave the folder between listing IDs and getting previews.
   // Skip stale rows in the page offsets without renumbering issued ServerIds.
   const positions = entry.ids.flatMap((id, i) => (id ? [i] : []))
   const batch = positions.slice(start, Math.min(end + 1, start + 4))
   const messages = batch.map((index) => searchMessage(entry, index))
+  const pageUsage = usage ?? usageForLists(0)
+  const requested = positions.slice(start, Math.min(end + 1, start + 25)).map((i) => entry.ids[i])
   const summaries = await request(
     'Read metadata · requested ' + range,
-    Promise.all(
-      messages.map((m) =>
-        preview(access, m).catch((e) => {
-          if (e instanceof GmailNotFound) return
-          throw e
-        }),
-      ),
-    ),
+    previews.page(access, messages, requested, entry.folder, pageUsage),
   )
   current()
   const results: Tag[] = []
@@ -227,6 +232,7 @@ export async function findMail(
       ),
     )
   }
+  if (usage) entry.usage = usage
   rememberSearch(cache, key, entry)
   const total = entry.ids.filter(Boolean).length
   // Count only older messages actually sent on this page. No individual dates

@@ -38,6 +38,7 @@ import {
 } from './draft-status.ts'
 import { securityHeaders } from './access.ts'
 import { findMail } from './find.ts'
+import type { FindCache, FindUsage } from './find-cache.ts'
 
 const reply = (root: Tag) =>
   new Response(wire(root), { headers: { ...securityHeaders, 'Content-Type': wbxml } })
@@ -106,7 +107,8 @@ type Options = Outbox & {
   older: boolean
   vault: string
   context: string
-  log: (action: string, note: string) => void
+  previews: FindCache
+  log: (action: string, note: string, find?: FindUsage) => void
 }
 function draftUploadIssue(opt: Options, col: Tag, ops: Tag[], replayOnly: boolean) {
   if (!opt.draftFields) return 'Requires ActiveSync 16.0'
@@ -553,8 +555,15 @@ export class Pilot {
       const results = await this.operations(col, v, f)
       const req = A('Sync', A('Collections', col))
       const render = () =>
-        gmailSync(req, v.state, v.client, this.opt.token, results, this.opt.draftFields, (folder, id) =>
-          this.findHit(folder, id),
+        gmailSync(
+          req,
+          v.state,
+          v.client,
+          this.opt.token,
+          results,
+          this.opt.draftFields,
+          (folder, id) => this.findHit(folder, id),
+          this.opt.previews.seed,
         )
       let result: Tag
       try {
@@ -775,9 +784,16 @@ export class Pilot {
       return reply(G(cmd, ...parts))
     }
     if (cmd === 'Find') {
-      const { result, note } = await findMail(n!, this.opt.token, this.tree, this.kv, () => this.current())
+      const { result, note, usage } = await findMail(
+        n!,
+        this.opt.token,
+        this.tree,
+        this.kv,
+        () => this.current(),
+        this.opt.previews,
+      )
       this.current()
-      this.opt.log('Find', note)
+      this.opt.log('Find', note, usage)
       return reply(result)
     }
     if (cmd === 'Search') {
@@ -801,6 +817,7 @@ export class Pilot {
         multi,
         this.opt.token,
         this.opt.draftFields,
+        this.opt.previews.seed,
       )
       if (completed) this.kv.put('lastFetch', Date.now())
       this.opt.log(cmd, completed + ' of ' + total + ' returned')

@@ -51,6 +51,7 @@ type Part = {
 }
 type Mail = {
   id: string
+  historyId?: string
   labelIds?: string[]
   payload: Part
   internalDate: string
@@ -165,14 +166,16 @@ function endpoint(m: Message) {
 export class StaleMessage extends Error {}
 // Gmail charges by format even when a fields mask excludes body data.
 // Reserve full/raw requests for messages that Mail asks to open.
-const previewParams = new URLSearchParams({
-  format: 'metadata',
-  fields: 'id,labelIds,internalDate,snippet,payload(headers)',
-})
-for (const name of ['Subject', 'From', 'To', 'Cc', 'Date']) previewParams.append('metadataHeaders', name)
-export async function preview(token: string, m: Message) {
-  const mail = await gmail<Mail>(token, endpoint(m) + '?' + previewParams)
-  if (mail.id !== m.remote) throw new StaleMessage()
+const previewFields = 'id,labelIds,internalDate,snippet,payload(headers)'
+function metadata(fields: string) {
+  const params = new URLSearchParams({ format: 'metadata', fields })
+  for (const name of ['Subject', 'From', 'To', 'Cc', 'Date']) params.append('metadataHeaders', name)
+  return '?' + params
+}
+const previewParams = metadata(previewFields)
+const threadParams = metadata('id,messages(' + previewFields + ')')
+export type Preview = ReturnType<typeof summary>
+function summary(mail: Mail) {
   const parts = mail.payload ?? {}
   const date = new Date(mail.internalDate ? Number(mail.internalDate) : Date.parse(header(parts, 'date')))
   return {
@@ -185,6 +188,29 @@ export async function preview(token: string, m: Message) {
     snippet: Array.from(clean(mail.snippet)).slice(0, 255).join(''),
   }
 }
+export async function preview(token: string, m: Message) {
+  const mail = await gmail<Mail>(token, endpoint(m) + previewParams)
+  if (mail.id !== m.remote) throw new StaleMessage()
+  return summary(mail)
+}
+export async function threadPreviews(token: string, id: string, matches: Set<string>) {
+  const thread = await gmail<{ id: string; messages?: Mail[] }>(
+    token,
+    'threads/' + id + threadParams,
+    undefined,
+    256 * 1024,
+  )
+  const results = new Map<string, Preview>()
+  if (thread.id !== id || !Array.isArray(thread.messages)) return results
+  for (const m of thread.messages) {
+    // A conversation can contain unrelated messages, including other folders.
+    if (!matches.has(m.id) || !Array.isArray(m.labelIds) || !m.payload?.headers?.length) continue
+    const p = summary(m)
+    if (p.date) results.set(m.id, p)
+  }
+  return results
+}
+type SavePreview = (id: string, value: Preview, history?: string) => void
 export function inView(label: string, labels: string[]) {
   if (label === 'SEARCH') return true
   if (label === 'TRASH' || label === 'SPAM') return labels.includes(label)
@@ -207,7 +233,9 @@ export class Reader {
   private cache = new Map<string, Mail>()
   private getToken: () => Promise<string>
   private draftFields: boolean
-  constructor(token: () => Promise<string>, draftFields = false) {
+  private savePreview?: SavePreview
+  constructor(token: () => Promise<string>, draftFields = false, savePreview?: SavePreview) {
+    this.savePreview = savePreview
     this.draftFields = draftFields
     this.getToken = token
   }
@@ -226,6 +254,8 @@ export class Reader {
       mail = await gmail<Mail>(token, path + '?format=metadata')
     }
     if (mail.id !== m.remote || !inView(m.label ?? 'INBOX', mail.labelIds ?? [])) throw new StaleMessage()
+    if (this.savePreview && m.label !== 'SEARCH' && m.label !== 'DRAFT')
+      this.savePreview(mail.id, summary(mail), mail.historyId)
     this.cache.set(path, mail)
     return mail
   }
@@ -478,6 +508,7 @@ export async function gmailSync(
   results?: ReadonlyMap<Tag, number | string>,
   draftFields = false,
   findHit?: (folder: string, id: string) => Message | undefined,
+  savePreview?: SavePreview,
 ) {
   const work: { m: Message; opt: Pref; node: Tag; isAdd: boolean }[] = []
   const root = sync(
@@ -503,7 +534,7 @@ export async function gmailSync(
     }
   }
   if (work.length > 4) return A('Sync', A('Status', 13))
-  const reader = new Reader(token, draftFields)
+  const reader = new Reader(token, draftFields, savePreview)
   for (const job of work) {
     try {
       job.node.children = await reader.content(job.m, job.opt, s.mailbox!, job.isAdd)
@@ -520,10 +551,11 @@ export async function gmailItems(
   multi: boolean,
   token: () => Promise<string>,
   draftFields = false,
+  savePreview?: SavePreview,
 ) {
   const bins: Source[] | undefined = multi ? [] : undefined
   const items: Tag[] = []
-  const reader = new Reader(token, draftFields)
+  const reader = new Reader(token, draftFields, savePreview)
   for (const op of all(n, 'Fetch').slice(0, 12)) {
     const ref = get(op, 'FileReference'),
       opt = sub(op, 'Options'),

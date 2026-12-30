@@ -14,6 +14,7 @@ import {
 import { gmail } from './google.ts'
 import { hash } from './credentials.ts'
 import { Reader, viewRead } from './inbox.ts'
+import type { FindUsage } from './find-cache.ts'
 
 export type Folder = { id: string; name: string; parent: string; type: number; label: string }
 export type Tree = { key: string; folders: Folder[] }
@@ -233,24 +234,35 @@ function expression(label: string) {
 export async function listing(token: string, label: string, max: number, flag = '', query = '') {
   return (await listPage(token, label, max, flag, query)).ids
 }
-export async function listPage(token: string, label: string, max: number, flag = '', query = '') {
+export async function listPage(
+  token: string,
+  label: string,
+  max: number,
+  flag = '',
+  query = '',
+  withThreads = false,
+) {
   const params = new URLSearchParams({
     maxResults: String(max),
-    fields: 'messages(id),resultSizeEstimate,nextPageToken',
+    fields: (withThreads ? 'messages(id,threadId)' : 'messages(id)') + ',resultSizeEstimate,nextPageToken',
   })
   if (label === 'TRASH' || label === 'SPAM') params.set('includeSpamTrash', 'true')
   if (label && label !== 'ARCHIVE') params.append('labelIds', label)
   if (flag && flag !== label) params.append('labelIds', flag)
   const q = [expression(label), query].filter(Boolean).join(' ')
   if (q) params.set('q', q)
-  const r = await gmail<{ messages?: { id: string }[]; resultSizeEstimate?: number; nextPageToken?: string }>(
-    token,
-    'messages?' + params,
-  )
+  const r = await gmail<{
+    messages?: { id: string; threadId?: string }[]
+    resultSizeEstimate?: number
+    nextPageToken?: string
+  }>(token, 'messages?' + params)
   if (!r.messages && r.resultSizeEstimate !== 0) throw Error('Incomplete listing')
   const ids = (r.messages ?? []).map((m) => m.id)
   if (ids.length > max || ids.some((id) => !valid(id))) throw Error('Invalid listing')
-  return { ids: [...new Set(ids)], more: !!r.nextPageToken }
+  const threads = new Map<string, string>()
+  if (withThreads)
+    for (const m of r.messages ?? []) if (m.threadId && valid(m.threadId)) threads.set(m.id, m.threadId)
+  return { ids: [...new Set(ids)], more: !!r.nextPageToken, threads }
 }
 export function insert(s: State, label: string, id: string, read: boolean, starred: boolean, draft?: string) {
   const m: Message = add(s, { subject: '', body: '', file: 'none' }, s.view, read)
@@ -357,6 +369,7 @@ export function delivered(v: View, id: string) {
     : undefined
 }
 export type MailSearch = {
+  usage?: FindUsage
   ids: string[]
   when: number
   folder: string

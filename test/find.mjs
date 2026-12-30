@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { page, encode, get, sub, all } from '../src/codec.ts'
 import { A, B, I } from '../src/mail.ts'
 import { findMail, findTerms } from '../src/find.ts'
+import { FindCache } from '../src/find-cache.ts'
+import { exerciseCache } from './find-cache.mjs'
 
 const F = page(25)
 const searchId = '7dc6ffa0-2aa5-43f6-b441-bdda13785428'
@@ -77,6 +79,12 @@ export async function exerciseFind({ request, b, inbox, archive, sync, keys, sta
     assert.equal(get(response, 'Total'), '1')
     assert.equal(get(response, 'Range'), '0-0')
     assert.equal((await activity()).note, 'Inbox · 1–1 of 1 · 1 older than 30 days · requested 0-24')
+    const { find } = await activity()
+    assert.equal(find.baseline, 30)
+    assert.equal(find.reused, text === 'lighthouse' ? 0 : 1)
+    // The mock profile is ahead of the prior push. Include history.list
+    // along with two lists and the profile check on the second query.
+    assert.equal(find.units, find.reused ? 13 : 30)
     const hit = sub(response, 'Result')
     assert.equal(get(hit, 'CollectionId'), inbox)
     assert.equal(get(hit, 'Class'), 'Email')
@@ -138,6 +146,7 @@ export async function exerciseFind({ request, b, inbox, archive, sync, keys, sta
   await request(query('overquota'), 503)
   assert.equal((await activity()).note, 'List matches · Gmail rate or quota limit · retry in 60s')
   await replayPages(query, inbox)
+  await exerciseCache()
   console.log(
     'PASS Find via named and compact URLs, old Inbox previews, paging, both fetch paths, attachment, isolation and no writes',
   )
@@ -153,6 +162,7 @@ async function replayPages(query, inbox) {
   cache.put = cache.set
   cache.list = () => cache
   const tree = { folders: [{ id: inbox, label: 'INBOX' }] }
+  const previews = new FindCache('100')
   const run = async (text, range) => {
     const response = await findMail(
       query(text, inbox, range),
@@ -163,6 +173,7 @@ async function replayPages(query, inbox) {
       tree,
       cache,
       () => {},
+      previews,
     )
     assert.equal(get(response.result, 'Status'), '1')
     const page = sub(response.result, 'Response')
@@ -179,7 +190,9 @@ async function replayPages(query, inbox) {
       units += 5
       if (u.searchParams.get('q').includes('has:attachment')) return Response.json({ resultSizeEstimate: 0 })
       return Response.json({
-        messages: Array.from({ length: 100 }, (_, i) => ({ id: 'result' + i })),
+        messages: Array.from({ length: 100 }, (_, i) => ({
+          id: (u.searchParams.get('q').includes('sailing') ? 'a' : 'b') + i,
+        })),
         nextPageToken: 'more',
       })
     }

@@ -1,0 +1,244 @@
+import assert from 'node:assert/strict'
+import { page, encode, all, get, sub } from '../src/codec.ts'
+import { A } from '../src/mail.ts'
+import { Reader } from '../src/inbox.ts'
+import { FindCache } from '../src/find-cache.ts'
+import { findMail } from '../src/find.ts'
+
+const F = page(25)
+const tree = { folders: [{ id: '2', label: 'INBOX' }] }
+const query = (key, start) =>
+  F(
+    'Find',
+    F('SearchId', key),
+    F(
+      'ExecuteSearch',
+      F(
+        'MailBoxSearchCriterion',
+        F('Query', A('Class', 'Email'), A('CollectionId', '2'), F('FreeText', 'privatequery')),
+        F('Options', F('Range', start + '-' + (start + 24))),
+      ),
+    ),
+  )
+
+export async function exerciseCache() {
+  const original = globalThis.fetch
+  const durable = new Map()
+  durable.put = (key, v) => durable.set(key, structuredClone(v))
+  durable.list = () => durable
+  let memory = new FindCache('10'),
+    head = 10,
+    change,
+    failure,
+    grouping = 4,
+    size = 100,
+    cost = 0
+  let read = new Set(),
+    moved = new Set(),
+    missing = new Set()
+  const thread = (i) => 'thread-' + Math.floor(i / grouping)
+  const rows = () => Array.from({ length: size }, (_, i) => ({ id: 'm' + i, threadId: thread(i) }))
+  function metadata(id) {
+    return {
+      id,
+      labelIds: moved.has(id) ? ['TRASH'] : read.has(id) ? ['INBOX'] : ['INBOX', 'UNREAD'],
+      internalDate: '1546300800000',
+      snippet: 'private snippet ' + id,
+      payload: {
+        headers: [
+          { name: 'Subject', value: 'private subject ' + id },
+          { name: 'From', value: 'private@example.org' },
+          { name: 'To', value: 'test@example.org' },
+          { name: 'Cc', value: 'cc@example.org' },
+        ],
+      },
+    }
+  }
+  globalThis.fetch = async (url, req) => {
+    const u = new URL(url),
+      q = u.searchParams,
+      path = u.pathname.split('/me/')[1]
+    assert.equal(req.method, 'GET')
+    if (path === 'profile') {
+      cost++
+      assert.equal(q.get('fields'), 'historyId')
+      return Response.json({ historyId: String(head) })
+    }
+    if (path === 'history') {
+      cost += 2
+      assert(!q.has('labelId'))
+      assert(q.get('fields').includes('messagesDeleted(message(id))'))
+      if (change === 'expired') return new Response(null, { status: 404 })
+      return Response.json({ historyId: String(head), ...change })
+    }
+    if (path === 'messages') {
+      cost += 5
+      assert.equal(q.get('labelIds'), 'INBOX')
+      if (q.get('q').includes('has:attachment')) return Response.json({ messages: [{ id: 'm1' }] })
+      assert.equal(q.get('q'), '"privatequery"')
+      assert.match(q.get('fields'), /threadId/)
+      return Response.json({ messages: rows(), nextPageToken: 'next' })
+    }
+    const [type, id] = path.split('/')
+    if (q.get('format') === 'full') return Response.json({ ...metadata(id), historyId: String(head) })
+    assert.equal(q.get('format'), 'metadata')
+    assert.deepEqual(q.getAll('metadataHeaders'), ['Subject', 'From', 'To', 'Cc', 'Date'])
+    if (type === 'threads') {
+      cost += 40
+      assert(!q.get('fields').includes('body'))
+      if (failure === 'large') return Response.json({ id, messages: [], padding: 'x'.repeat(300000) })
+      if (failure === 'quota') return new Response(null, { status: 429 })
+      const matches = rows()
+        .filter((m) => m.threadId === id)
+        .map((m) => metadata(m.id))
+        .reverse()
+      if (failure === 'missing') delete matches[0].payload
+      return Response.json({ id, messages: [metadata('unrelated'), ...matches] })
+    }
+    assert.equal(type, 'messages')
+    cost += 20
+    if (missing.has(id)) return new Response(null, { status: 404 })
+    return Response.json(metadata(id))
+  }
+  async function request(id, start = 0) {
+    const r = await findMail(
+      query(id, start),
+      async () => 'fake',
+      tree,
+      durable,
+      () => {},
+      memory,
+    )
+    const data = sub(r.result, 'Response')
+    assert.equal(get(data, 'Status'), '1')
+    const props = all(data, 'Result').map((hit) => sub(hit, 'Properties'))
+    return { ...r, props }
+  }
+  async function scan(id) {
+    const before = cost,
+      pages = []
+    for (let i = 0; i < 100; i += 4) {
+      const { result, props } = await request(id, i)
+      assert.equal(props.length, 4)
+      assert.deepEqual(
+        props.map((p) => get(p, 'Subject')),
+        Array.from({ length: 4 }, (_, j) => 'private subject m' + (i + j)),
+      )
+      if (!i) assert.equal(get(props[1], 'HasAttachments'), '1')
+      pages.push(encode(result))
+    }
+    const { usage } = await request(id, 100)
+    assert.equal(usage.units, cost - before)
+    assert.equal(usage.baseline, 2010)
+    return { pages, usage }
+  }
+  try {
+    grouping = 1
+    const single = await scan('group')
+    assert.equal(single.usage.units, 2010)
+    grouping = 4
+    durable.clear()
+    memory = new FindCache('10')
+    const grouped = await scan('group')
+    assert.deepEqual(grouped.pages, single.pages)
+    assert.deepEqual(grouped.usage, { units: 1010, baseline: 2010, threads: 25, reused: 0, fallbacks: 0 })
+    const repeated = await scan('repeat')
+    assert.equal(repeated.usage.units, 35)
+    assert.equal(repeated.usage.reused, 100)
+    read.add('m1')
+    head++
+    change = { history: [{ id: String(head), labelsRemoved: [{ message: { id: 'm1' } }] }] }
+    const updated = await request('update')
+    assert.equal(get(updated.props[1], 'Read'), '1')
+    assert.equal(updated.usage.reused, 3)
+    assert.equal(updated.usage.units, 33)
+    assert.equal((await request('update', 4)).usage.units, 34)
+    // Different conversations must not inject an unmatched sibling into the cache.
+    assert(!JSON.stringify([...durable]).match(/private|thread-|unrelated|snippet|subject|example\.org/))
+    grouping = 8
+    memory = new FindCache('11')
+    const first = await request('changed')
+    assert.equal(first.usage.threads, 1)
+    head++
+    moved.add('m4')
+    missing.add('m6')
+    change = {
+      history: [
+        {
+          id: String(head),
+          labelsAdded: [{ message: { id: 'm4' } }],
+          messagesDeleted: [{ message: { id: 'm6' } }],
+        },
+      ],
+    }
+    const second = await request('changed', 4)
+    assert.deepEqual(
+      second.props.map((p) => get(p, 'Subject')),
+      ['private subject m5', 'private subject m7'],
+    )
+    assert.equal(second.usage.reused, 2)
+    moved.clear()
+    missing.clear()
+    memory = new FindCache('12')
+    await request('cold')
+    memory = new FindCache('12')
+    const afterSleep = await request('cold', 4)
+    assert.equal(afterSleep.usage.reused, 0)
+    assert.equal(afterSleep.usage.units, 130)
+    await request('prime')
+    for (const delta of [
+      'expired',
+      { nextPageToken: 'more' },
+      { history: [{ id: '15', labelsRemoved: [{}] }] },
+    ]) {
+      head++
+      change = delta
+      const r = await request('expired' + head)
+      assert.equal(r.usage.reused, 0)
+      assert.equal(r.usage.units, 53)
+    }
+    grouping = 4
+    for (const reason of ['missing', 'large']) {
+      memory = new FindCache(String(head))
+      failure = reason
+      const r = await request(reason)
+      assert.equal(r.props.length, 4)
+      assert.equal(r.usage.fallbacks, reason === 'missing' ? 1 : 4)
+      assert.equal(r.usage.units, reason === 'missing' ? 70 : 130)
+    }
+    memory = new FindCache(String(head))
+    failure = 'quota'
+    const before = cost
+    await assert.rejects(request('failure'), /Gmail rate or quota limit/)
+    assert.equal(cost - before, 50)
+    failure = undefined
+    size = 1
+    memory = new FindCache()
+    const reader = new Reader(async () => 'token', false, memory.seed)
+    await reader.full({ remote: 'm0', label: 'INBOX' })
+    const seeded = await request('seed')
+    assert.equal(seeded.usage.units, 11)
+    assert.equal(seeded.usage.reused, 1)
+    memory = new FindCache()
+    const isolated = await request('separate')
+    assert.equal(isolated.usage.reused, 0)
+    assert.equal(isolated.usage.units, 31)
+    const now = Date.now
+    try {
+      Date.now = () => now() + 301000
+      const expired = await request('expired-preview')
+      assert.equal(expired.usage.reused, 0)
+      assert.equal(expired.usage.units, 30)
+    } finally {
+      Date.now = now
+    }
+    await request('fill')
+    for (let i = 1; i <= 200; i++) memory.seed('extra' + i, { date: '2026-01-01', labels: ['INBOX'] })
+    assert.equal((await request('evicted')).usage.reused, 0)
+    console.log(
+      'PASS Find thread isolation, wire parity, quota, Sync reuse, history invalidation, hibernation and fallback',
+    )
+  } finally {
+    globalThis.fetch = original
+  }
+}
