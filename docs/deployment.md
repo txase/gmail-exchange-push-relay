@@ -1,66 +1,61 @@
 # Deploy your own relay
 
-Use a Cloudflare account with Workers, SQLite-backed Durable Objects and an active DNS zone. Choose an unused hostname on that zone. This guide uses `relay.example.com` and `example.com` as placeholders. Use Node.js 24 and run the commands from the repository root.
+Use a fresh checkout for a new installation. The installer deploys one Worker named `mail-relay`, two SQLite-backed Durable Object classes and an authentication rate limiter. You don't need a separate database, storage bucket or paid plan.
 
-## 1. Verify the destination
+## Choose a hostname
 
-```sh
-npm ci
-npx wrangler login
-npx wrangler whoami
-```
+| Choice | What to do |
+| --- | --- |
+| Cloudflare's free hostname | Press Enter. Setup looks up your account's subdomain and builds `https://mail-relay.<subdomain>.workers.dev`. If the subdomain is missing, follow the printed link to Workers & Pages, choose one and rerun setup. |
+| Your own domain | Enter an unused hostname such as `relay.example.com` and the active Cloudflare zone that contains it, such as `example.com`. Wrangler creates the Custom Domain and arranges HTTPS. Decline any prompt to replace existing DNS records. No MX changes are needed. |
 
-Select the intended account ID. Confirm its plan under Workers & Pages and make sure it has no existing Worker called `mail-relay` if this is a new installation. A Worker with the same name in that account would be updated.
+Choose a stable hostname before pairing. Passkeys, [Google redirect URIs](https://developers.google.com/identity/protocols/oauth2/web-server#uri-validation), the signed [Pub/Sub audience](https://cloud.google.com/pubsub/docs/push) and client settings depend on that exact origin. Use a hostname assigned to you. Changes later can lock you out. If your Google app needs [domain verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification), choose a domain you can verify.
 
-```sh
-npm run configure -- relay.example.com example.com YOUR_CLOUDFLARE_ACCOUNT_ID
-npx wrangler deploy --config wrangler.deploy.jsonc --dry-run
-```
+Cloudflare [supports personal projects on workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/). Its Browser Integrity Check may reject automated clients with error 1010 and can't be disabled there. Use a custom domain if needed. The relay checks its own credentials. Interactive login pages or browser challenges in front of the ActiveSync or Pub/Sub endpoints will block delivery.
 
-Review `wrangler.deploy.jsonc`. It contains the account ID, Worker name, custom domain, hostname used during the build and resource bindings. The hostname pins passkey verification, OAuth redirects and the Pub/Sub audience. The script only creates a local file. The first deployment registers the custom domain. Avoid existing DNS records and review any conflict reported by Wrangler.
+## Install
 
-The checked-in `wrangler.jsonc` is for local development. Keep the generated deployment file outside version control.
+1. Use Node.js 24 with npm on a trusted computer. In [Cloudflare Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages), check the **Workers** plan. The website's plan is separate.
+2. In a terminal at the repository root, run `npm ci` and then `npm run setup`. Sign in through Wrangler's browser flow. If you have multiple accounts, select the number for the intended account.
+3. Choose the hostname. Verify the account ID and complete URL and enter `y` to deploy. Setup uses your Wrangler login for read-only account and availability checks. It stops if the name is taken or the lookup fails. It generates keys, runs a Wrangler dry run, checks the name again and deploys with the keys as Worker secrets.
+4. Keep a private backup of `wrangler.deploy.jsonc`, `.wrangler/enroll` and `.wrangler/production.json`. The latter two contain secrets. Never share the installation directory or commit these files.
+5. Open the printed HTTPS URL, choose **Create passkey** and enter the public 20-character pairing ID from your own device in the terminal. Select **Check approval** and sign in with your passkey. Enrollment closes after the first approval. Keep a recoverable passkey. There is no password reset.
+6. [Connect Gmail and your mail app](google-and-iphone.md). The synthetic inbox is optional.
 
-## 2. Initialize a new installation
+## Interrupted setup
 
-**Run these commands only on a fresh installation.** An existing relay needs its original encryption keys and Durable Object migrations.
-
-```sh
-npm run init:keys
-```
-
-Back up `.wrangler/enroll` and `.wrangler/production.json` in secure storage before proceeding. They are unique to this installation. Protect the local directory and exclude it from archives.
-
-```sh
-npm run deploy:first
-```
-
-The first deployment installs the Worker secrets. Wait for the custom domain and HTTPS certificate to become active.
-
-## 3. Pair the owner
-
-Open your HTTPS address, choose **Create passkey**, verify the device and copy its public pairing ID. In the trusted checkout, confirm the origin and enter the 20-character ID within 30 minutes.
-
-```sh
-npm run approve -- PAIRING_ID
-```
-
-Select **Check approval** in the browser and sign in. Enrollment closes after the first approval. Keep a recoverable copy of the passkey. The relay has no owner password reset.
-
-Continue with [Google and iPhone setup](google-and-iphone.md). You can use the synthetic mailbox to check Apple Mail before connecting Google.
+- **Before deployment** — Rerun `npm run setup` with the same destination. It reuses matching local keys if the Worker is still absent. If key files are incomplete, restore the matching backup.
+- **Worker already exists** — Check the account, Worker, deployment and domain in Workers & Pages. If setup completed the upload and HTTPS is ready, continue pairing. If only the domain failed, verify the deployment is yours, resolve the conflict and follow the update procedure with the original files. Never initialize new keys over an existing relay.
+- **Pairing later** — Wait for HTTPS to work, create your passkey and run `npm run approve -- PAIRING_ID` in the original checkout within 30 minutes. Use the ID from your own screen.
+- **Sign-in or permissions** — Check `npx wrangler whoami` and use `npx wrangler login` if needed. Allow Workers and Durable Object deployment and, for a custom domain, access to its zone. No billing changes are required by the installer.
 
 ## Update an existing installation
 
-Keep your hostname, account ID, Worker name, rate limit namespace, SQLite classes, migrations and Worker secrets. Back up your local configuration. Review changes to `wrangler.jsonc` and reconcile them with your deployment file. The generator refuses to overwrite existing configuration.
+Keep your hostname, account ID, Worker name, rate limit namespace, SQLite classes, migrations and Worker secrets. Back up your local configuration before updating the source. Review changes to `wrangler.jsonc` and reconcile them with your ignored deployment file. The checked-in file is for local development.
 
 ```sh
 npm ci
-npm test
 npx wrangler whoami
 npx wrangler deploy --config wrangler.deploy.jsonc --dry-run
 npm run deploy
 ```
 
-Regular deployments retain Worker secrets. Do not run the first-install commands again. Check the signed-in dashboard, a pending Apple Mail Ping and the Cloudflare error counters. Monitor request volume, CPU, Durable Object duration, storage reads and writes.
+Regular deployments retain Worker secrets. Verify the signed-in dashboard, an open Ping and delivery of a new message. If upgrading an earlier private build, retain its original deployment directory, keys, bindings and instance-specific namespace IDs.
 
-If you are migrating an earlier private build, keep the original deployment directory and its keys. Configure the exact same hostname and bindings, compare the generated file against the deployed configuration and retain any instance-specific namespace IDs before upgrading.
+## Free tier budget
+
+One personal installation on Workers Free recorded these approximate totals in a 24-hour window that included active phone testing. These are aggregate Cloudflare analytics for the relay, rounded for sizing. They exclude other projects, and analytics counts can differ from billing, especially for WebSockets.
+
+| Metric | Observed in 24 hours | Free allowance per day |
+| --- | ---: | ---: |
+| Worker requests | 4,400 | 100,000 |
+| Durable Object requests | 6,700 | 100,000 |
+| Durable Object duration | 693 GB-s | 13,000 GB-s |
+| SQLite rows read | 59,500 | 5,000,000 |
+| SQLite rows written | 11,800 | 100,000 |
+
+The Worker holds each pending HTTP Ping. The Durable Object uses a hibernatable WebSocket, so time spent idle and eligible for hibernation incurs no duration charge. A single object continuously active at 128 MB would use about 11,059 GB-s in a day. A connected phone does not require that much active time.
+
+Watch **Workers & Pages** and **Durable Objects** analytics for errors, CPU, requests, duration, rows and storage. Daily quotas are shared across the account. Free also limits Worker HTTP requests to 10 ms of CPU and 50 subrequests, and SQLite storage to 1 GB per object and 5 GB total. Large messages can hit per-request limits even with plenty of daily allowance left. Reaching a free limit can interrupt sync. Start with the default Inbox window and enable extra folders as needed.
+
+See [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Durable Object pricing and hibernation](https://developers.cloudflare.com/durable-objects/platform/pricing/), [storage limits](https://developers.cloudflare.com/durable-objects/platform/limits/) and [Google Pub/Sub pricing](https://cloud.google.com/pubsub/pricing).

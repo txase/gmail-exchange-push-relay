@@ -14,9 +14,21 @@
 | `scripts/` | Local initialization, Cloudflare configuration, owner approval and Google Cloud setup |
 | `test/` | Gmail simulators, protocol fixtures, local Worker and browser tests |
 
+## Try it locally
+
+Use Node.js 24, npm, Bash and Chromium. Set `CHROME_BIN` if Chromium is outside `/usr/bin/chromium`. Run `npm ci`, then `npm run dev`. Open [localhost:8787](http://localhost:8787) on the same computer, create a passkey and approve its public pairing ID from a second terminal.
+
+```sh
+npm run approve -- --local PAIRING_ID
+```
+
+Select **Check approval** and sign in. Explore the synthetic mailbox first. A real phone and Google callbacks require a public HTTPS deployment. The automated tests use isolated storage, virtual passkeys and simulated Google APIs. No Google or Cloudflare account is required for the tests.
+
 ## Verification
 
 Use `npm run format:check` to check formatting. Run `npm run check` for TypeScript or `npm test` for the full suite. Run `node test/local.mjs --alarm` to include the slower timer test. The local test entry point intercepts outbound Google requests. Always keep `src/index.ts` as the deployment entry point.
+
+`node test/setup.mjs` simulates the interactive deployment, including a competing Worker appearing during setup. `node test/hosted.mjs` runs the production entry point locally at a simulated HTTPS `workers.dev` origin. Chromium exercises WebAuthn and a local service handles Google calls. It checks the OAuth redirect, watch, signed Pub/Sub audience and ActiveSync capabilities. Cloudflare edge filtering, live Google policy and phone notifications still need a real installation.
 
 The synthetic attachment PDF is checked in. Regenerating it with `python3 scripts/fixture.py` requires ReportLab and pypdf. Neither is required at runtime.
 

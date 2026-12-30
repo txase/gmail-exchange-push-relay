@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, copyFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { build } from 'esbuild'
-import { deployment } from '../scripts/deployment.mjs'
+import { deployment, productionOrigin } from '../scripts/deployment.mjs'
 
 const tmp = mkdtempSync(join(tmpdir(), 'relay-test-'))
 const read = (path) => readFileSync(join(tmp, path), 'utf8')
@@ -34,6 +34,22 @@ try {
   ])
     assert.throws(() => deployment(base, invalid, zone, account))
   assert.throws(() => deployment(base, host, zone, 'not-an-account'))
+  const hosted = deployment(base, 'free-01', null, account)
+  assert(hosted.workers_dev && !hosted.routes && !hosted.preview_urls)
+  assert.equal(productionOrigin(hosted), 'https://mail-relay.free-01.workers.dev')
+  for (const subdomain of ['', 'free.workers.dev', '.com', '-relay', 'x/y', 'x'.repeat(64)]) {
+    assert.throws(() => deployment(base, subdomain, null, account))
+  }
+  assert.throws(() => deployment(base, 'test.private.workers.dev', 'private.workers.dev', account))
+  for (const patch of [
+    { name: 'changed' },
+    { routes: [{ pattern: host }] },
+    { route: host },
+    { workers_dev: false },
+    { define: { __RELAY_HOST__: JSON.stringify('other.free-01.workers.dev') } },
+    { define: { __RELAY_HOST__: JSON.stringify('mail-relay.free-01.workers.dev.other.com') } },
+  ])
+    assert.throws(() => productionOrigin({ ...hosted, ...patch }))
   run('initialize', [], 1)
   const args = [host, zone, account]
   run('configure', args)

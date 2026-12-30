@@ -13,10 +13,12 @@ const r = await fetch(origin + '/owner/approve', {
   method: 'POST',
   headers: {
     Authorization: 'Bearer ' + readFileSync(file, 'utf8').trim(),
+    'User-Agent': 'MailRelay-Enrollment/1.0',
     'Content-Type': 'application/json',
   },
   body: JSON.stringify({ code }),
   redirect: 'error',
+  signal: AbortSignal.timeout(20000),
 })
 if (!r.ok) throw Error('Enrollment failed, HTTP ' + r.status)
 console.log('Passkey approved. Sign in with that passkey to continue.')

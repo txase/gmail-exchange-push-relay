@@ -1,8 +1,40 @@
 # Mail Relay
 
-Get Gmail push notifications in Apple Mail on iPhone. Mail Relay runs on your own Cloudflare account and presents each connected Gmail mailbox as a separate Exchange ActiveSync account. The iPhone uses its built-in Mail app. No companion app is required.
+**Get Gmail push in the mail app you prefer.** Mail Relay connects Gmail to clients that support Microsoft Exchange ActiveSync. After setup, you can receive and read mail without the Gmail app or a Gmail browser tab. Each Gmail address gets its own Exchange account.
 
-**Status** — Experimental, single-owner software. Start with a disposable Gmail account. The relay handles private email and can change mailbox contents if you enable write access. Read [privacy and account access](docs/privacy.md) before deploying.
+- **Hosting** — Use a Cloudflare account on Workers Free. You can use the included `mail-relay.<your-subdomain>.workers.dev` address. You don't need to buy a domain or change your mail records.
+- **Clients** — Tested with Apple Mail on iPhone. Other clients need manual Exchange ActiveSync setup, Basic authentication over HTTPS and Direct Push (`Ping`). Compatibility varies.
+- **Privacy** — Experimental software for one owner. You operate the relay and authorize it to read mail and attachments. Start with a test mailbox and review [what the relay can access](docs/privacy.md).
+
+## Quick start
+
+Use a computer with [Node.js 24 and npm](https://nodejs.org/), a passkey-capable browser, a Cloudflare account and a Google account that can create Cloud projects. Download and unzip the source or clone this repository. In the project directory, run
+
+```sh
+npm ci
+npm run setup
+```
+
+1. **Deploy.** Sign in to Cloudflare if prompted, select your account and press Enter for `workers.dev`. Review the account and full URL before confirming. The installer checks for an existing Worker, generates private keys, builds and deploys.
+2. **Pair.** Open the printed URL, select **Create passkey** and enter your public pairing ID in the terminal. In the browser, choose **Check approval** and sign in. Back up the three files listed by setup privately.
+3. **Connect Gmail.** Open **Gmail → Set up a dedicated Google Cloud project**. Choose **Personal** for just the creator's Google account or **External** if you may add more. Follow the [Google setup steps](docs/google-and-iphone.md) to create a web client and run the generated Cloud Shell script. Check **Authenticated Pub/Sub setup completed** after the script confirms push, save, then select **Connect Gmail**.
+4. **Add Exchange.** Under **Mail app access**, select the Gmail address, create an app password and use the displayed server and login in your mail app. On iPhone choose **Microsoft Exchange → Configure Manually**. Open the Inbox and enable **Alerts** for that specific account.
+
+To verify push, lock the phone and have a new message arrive. Refresh the dashboard and check for **Google push**, **Ping** and **Inbox** delivery. [Troubleshoot delivery](docs/mail.md#checking-delivery) if an alert is missing. Without Pub/Sub the relay polls every 15 minutes.
+
+Already running Mail Relay? Follow the [update guide](docs/deployment.md#update-an-existing-installation). Keep the original keys, account and hostname.
+
+## Do I need a domain?
+
+No. Cloudflare [provides HTTPS on workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) for personal projects. The installer uses the subdomain assigned to your account. If you haven't chosen one yet, setup provides a dashboard link.
+
+The automated tests exercise the `workers.dev` hostname locally with passkeys, simulated Google callbacks, signed push and ActiveSync. Live iPhone testing used a custom domain. Cloudflare applies Browser Integrity Check on `workers.dev` and recommends a [custom domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) for production. If your client or Google requires a domain you control, use an unused hostname on an active Cloudflare zone during setup. [Hostname details](docs/deployment.md#choose-a-hostname)
+
+## Will it fit on Workers Free?
+
+Ordinary personal use should generally fit. In one 24-hour sample, the relay used about **4% of Worker requests, 5% of Durable Object duration and 12% of database writes** available on Free. Your other Workers share the allowances. Large attachments, frequent folder syncs, retries and extra devices can increase usage. [Usage and limits](docs/deployment.md#free-tier-budget)
+
+Google Cloud has separate quotas and billing rules. The setup script does not link a billing account. Google's External **Testing** grants for Gmail usually expire after seven days. **Personal** mode avoids that test expiry and permanently limits the project to one Google account.
 
 ## How it works
 
@@ -12,48 +44,20 @@ flowchart LR
   P -->|Signed notification| W[Cloudflare Worker]
   W <-->|Hibernating WebSocket| M[Mailbox Durable Object]
   M <-->|Gmail API| G
-  I[iPhone Mail] <-->|ActiveSync Ping and Sync| W
+  I[Mail app] <-->|ActiveSync Ping and Sync| W
 ```
 
-Apple Mail opens a long-lived Ping. The Worker holds the HTTP request while the mailbox object can hibernate. A Google notification prompts the relay to check what changed and wake the phone. Mail then asks for message data and decides whether to display an alert.
+The Worker holds the client's long-running Ping while the mailbox object can sleep. A Google notification prompts the relay to check Gmail and signal a change. The app fetches messages with Sync and decides when to show an alert.
 
 ## Features and limits
 
 | Area | Behavior |
 | --- | --- |
-| Inbox | Push, attachments, read status and a growing window of 36 to 500 messages. Scrolling is inferred from Mail's sync requests. |
-| Accounts | Up to eight Gmail accounts per owner. One app password per device and mailbox. |
-| Optional write access | Read and unread changes, stars, archive, moves, Trash, drafts and sending. Start with read-only access. |
-| Folder trial | One paired phone per mailbox. Gmail labels, Sent, Drafts, Junk, search and other folders. |
+| Inbox | Push, read status and attachments. The initial 36-message window can grow to 500 when the relay detects Apple Mail's scrolling pattern. |
+| Accounts | Up to eight Gmail accounts with an appropriate Google project. Use a separate app password per device and mailbox. |
+| Optional writes | Read and unread changes, stars, archive, moves, Trash, drafts and sending. New connections are read-only. |
+| Folder trial | One paired phone per mailbox. Gmail labels, Sent, Drafts, Junk and search. |
 | Attachments | Up to 6 MiB per Gmail attachment or raw MIME message, subject to response budgets and encoding overhead. |
 | Unsupported | Calendar, contacts, permanent deletion and full Exchange compatibility. |
 
-This design targets Workers Free. Traffic, attachments and sync frequency determine actual usage. Check both Cloudflare and Google quotas.
-
-## Try it locally
-
-Use Node.js 24, npm, Bash and Chromium. Set `CHROME_BIN` if Chromium is outside `/usr/bin/chromium`.
-
-```sh
-npm ci
-npm test
-npm run dev
-```
-
-Visit [localhost:8787](http://localhost:8787) on the same computer, create a passkey, then use the displayed pairing ID in a second terminal.
-
-```sh
-npm run approve -- --local PAIRING_ID
-```
-
-Select **Check approval** and sign in. Explore the synthetic mailbox first. Real iPhone sync and Google callbacks require a public HTTPS deployment. The automated tests use simulated Google APIs, isolated storage and a virtual passkey. They require no Google or Cloudflare account.
-
-## Run your own relay
-
-1. [Deploy on Cloudflare and approve your passkey](docs/deployment.md).
-2. [Set up Google Cloud, connect Gmail and add the iPhone](docs/google-and-iphone.md).
-3. [Configure folders, sending and read sync](docs/mail.md).
-
-The [synthetic test guide](docs/experiments.md) covers paging and client behavior. The [implementation notes](docs/development.md) describe the source and verification workflow.
-
-Share the repository URL or an archive from GitHub. Keep your local installation directory private.
+See [mail settings](docs/mail.md), [synthetic tests](docs/experiments.md) and [local development](docs/development.md). Share the source from GitHub and keep your installation directory private.
