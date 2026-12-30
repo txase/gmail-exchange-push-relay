@@ -49,7 +49,7 @@ async function request<T>(stage: string, task: Promise<T>) {
 // In particular a user-supplied term must not select a different Gmail label.
 export function findTerms(text: string) {
   if (!text.trim() || text.length > 256 || /[\x00-\x1f\\]/.test(text)) return
-  const word = /(?:(from|to|subject|cc|bcc|body):\s*)?(?:"([^"]+)"|([^\s"():*]+))(\*)?(?=\s|$)/iy
+  const word = /(?:(from|to|subject|cc|bcc|before|after):\s*)?(?:"([^"]+)"|([^\s"():*]+))(\*)?(?=\s|$)/iy
   const terms: string[] = []
   let join = false
   for (let i = 0; i < text.length; ) {
@@ -69,8 +69,19 @@ export function findTerms(text: string) {
       continue
     }
     const value = (phrase ?? plain).trim()
-    if (!value || field?.toLowerCase() === 'body') return
-    terms.push((field ? field.toLowerCase() + ':' : '') + '"' + value + '"')
+    if (!value) return
+    const name = field?.toLowerCase()
+    if (name === 'before' || name === 'after') {
+      const date = value.replaceAll('/', '-')
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        !Number.isFinite(Date.parse(date)) ||
+        new Date(date).toISOString().slice(0, 10) !== date ||
+        token[4]
+      )
+        return
+      terms.push(name + ':' + date.replaceAll('-', '/'))
+    } else terms.push((name ? name + ':' : '') + '"' + value + '"')
     join = false
   }
   if (!join && terms.length) return terms.join(' ')

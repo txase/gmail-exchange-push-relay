@@ -31,6 +31,11 @@ export async function exerciseFind({ request, b, inbox, archive, sync, keys, sta
   )
   assert.equal(findTerms('in:anywhere'), undefined)
   assert.equal(findTerms('from:"x" OR'), undefined)
+  assert.equal(
+    findTerms('subject:plan before:2024-01-01 after:2020/02/29'),
+    'subject:"plan" before:2024/01/01 after:2020/02/29',
+  )
+  assert.equal(findTerms('before:2023-02-29'), undefined)
 
   const query = (text = 'lighthouse', folder = inbox, range = '0-24') =>
     F(
