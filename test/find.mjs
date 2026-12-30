@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { page, encode, get, sub, all } from '../src/codec.ts'
 import { A, B, I } from '../src/mail.ts'
-import { findTerms } from '../src/find.ts'
+import { findMail, findTerms } from '../src/find.ts'
 
 const F = page(25)
 const searchId = '7dc6ffa0-2aa5-43f6-b441-bdda13785428'
@@ -71,7 +71,7 @@ export async function exerciseFind({ request, b, inbox, archive, sync, keys, sta
     assert.equal(get(response, 'Status'), '1')
     assert.equal(get(response, 'Total'), '1')
     assert.equal(get(response, 'Range'), '0-0')
-    assert.equal((await activity()).note, 'Inbox · 1 of 1 returned')
+    assert.equal((await activity()).note, 'Inbox · 1–1 of 1 · 1 older than 30 days · requested 0-24')
     const hit = sub(response, 'Result')
     assert.equal(get(hit, 'CollectionId'), inbox)
     assert.equal(get(hit, 'Class'), 'Email')
@@ -130,7 +130,83 @@ export async function exerciseFind({ request, b, inbox, archive, sync, keys, sta
   ])
     assert.equal(get(await request(req), 'Status'), '2')
   assert.deepEqual((await stats()).changes, before)
+  await request(query('overquota'), 503)
+  assert.equal((await activity()).note, 'List matches · Gmail rate or quota limit · retry in 60s')
+  await replayPages(query, inbox)
   console.log(
     'PASS Find via named and compact URLs, old Inbox previews, paging, both fetch paths, attachment, isolation and no writes',
   )
+}
+
+// Replay two eager 100-hit searches. Count by Gmail format, independent of
+// the field mask, and ensure the terminal probe makes no further API calls.
+async function replayPages(query, inbox) {
+  const original = globalThis.fetch
+  let units = 0,
+    tokens = 0
+  const cache = new Map()
+  cache.put = cache.set
+  cache.list = () => cache
+  const tree = { folders: [{ id: inbox, label: 'INBOX' }] }
+  const run = async (text, range) => {
+    const response = await findMail(
+      query(text, inbox, range),
+      async () => {
+        tokens++
+        return 'fake'
+      },
+      tree,
+      cache,
+      () => {},
+    )
+    assert.equal(get(response.result, 'Status'), '1')
+    const page = sub(response.result, 'Response')
+    assert.equal(get(page, 'Status'), '1')
+    assert.equal(get(page, 'Total'), '100')
+    return page
+  }
+  globalThis.fetch = async (url, req) => {
+    const u = new URL(url)
+    assert.equal(req.method, 'GET')
+    assert.equal(u.hostname, 'gmail.googleapis.com')
+    if (u.pathname.endsWith('/messages')) {
+      assert.equal(u.searchParams.get('labelIds'), 'INBOX')
+      units += 5
+      if (u.searchParams.get('q').includes('has:attachment')) return Response.json({ resultSizeEstimate: 0 })
+      return Response.json({
+        messages: Array.from({ length: 100 }, (_, i) => ({ id: 'result' + i })),
+        nextPageToken: 'more',
+      })
+    }
+    assert.equal(u.searchParams.get('format'), 'metadata')
+    units += 20
+    return Response.json({
+      id: u.pathname.split('/').at(-1),
+      labelIds: ['INBOX'],
+      internalDate: '1483228800000',
+      payload: { headers: [{ name: 'Subject', value: 'older item' }] },
+    })
+  }
+  try {
+    for (const text of ['sailing', 'hiking']) {
+      const seen = new Set()
+      for (let i = 0; i < 100; i += 4) {
+        const page = await run(text, i + '-' + (i + 24))
+        assert.equal(get(page, 'Range'), i + '-' + (i + 3))
+        for (const hit of all(page, 'Result')) seen.add(get(hit, 'ServerId'))
+      }
+      assert.equal(seen.size, 100)
+      const before = { units, tokens }
+      for (const range of ['100-124', '100-99', '104-128']) {
+        const page = await run(text, range)
+        assert(!sub(page, 'Range'))
+        assert(!sub(page, 'Result'))
+      }
+      assert.deepEqual({ units, tokens }, before)
+    }
+    assert.equal(units, 4020)
+    console.log('PASS two Find replays, 200 unique results, terminal probes, 4020 estimated quota units')
+  } finally {
+    globalThis.fetch = original
+  }
 }

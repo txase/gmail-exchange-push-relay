@@ -32,6 +32,7 @@ import {
   protocolVersion,
 } from './draft-status.ts'
 import { Pilot, isCompose, invalidate, resetViews, pendingView, knownReads } from './pilot.ts'
+import { FindFailure } from './find.ts'
 import {
   affected,
   folderKey,
@@ -1219,10 +1220,11 @@ export class Mailbox extends DurableObject<Env> {
         const result = reply(basic(cmd, n!, inboxState))
         this.log(cmd, 'Reply sent', id)
         return result
-      } catch {
+      } catch (e) {
         if (this.current()?.encrypted === connection.encrypted) {
-          this.accessToken = undefined
-          this.log(cmd, 'Unable to load mail · retry in 60s', id)
+          const searchFailure = cmd === 'Find' && e instanceof FindFailure
+          if (!searchFailure) this.accessToken = undefined
+          this.log(cmd, (searchFailure ? e.message : 'Unable to load mail') + ' · retry in 60s', id)
         }
         return new Response(null, { status: 503, headers: { ...base, 'Retry-After': '60' } })
       }

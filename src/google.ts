@@ -167,9 +167,11 @@ export class TooLarge extends Error {}
 export class GmailNotFound extends Error {}
 export class GmailHttpError extends Error {
   readonly status: number
-  constructor(status: number) {
+  readonly quota: boolean
+  constructor(status: number, quota = false) {
     super('Gmail request failed')
     this.status = status
+    this.quota = quota
   }
 }
 export async function gmail<T>(
@@ -189,6 +191,19 @@ export async function gmail<T>(
   if (r.status >= 300 && r.status < 400) throw new ConnectionFailure('redirect')
   if (r.status === 429 || r.status >= 500) throw new ConnectionFailure('busy', r.status)
   if (r.status === 404) throw new GmailNotFound()
+  if (r.status === 403) {
+    // Retain only a quota flag. Google's error message can contain the query.
+    const body = await r.json<{ error?: { errors?: { reason?: string }[] } }>().catch(() => null)
+    const errors = body?.error?.errors
+    const quota =
+      Array.isArray(errors) &&
+      errors.some((e) =>
+        ['userRateLimitExceeded', 'rateLimitExceeded', 'dailyLimitExceeded', 'quotaExceeded'].includes(
+          e?.reason ?? '',
+        ),
+      )
+    throw new GmailHttpError(r.status, quota)
+  }
   if (!r.ok) throw new GmailHttpError(r.status)
   if (!r.body) throw Error('Gmail response missing')
   const chunks: Uint8Array[] = []

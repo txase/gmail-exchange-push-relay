@@ -231,6 +231,9 @@ function expression(label: string) {
   return label === 'ARCHIVE' ? '-in:inbox -in:sent -in:drafts -in:spam -in:trash' : ''
 }
 export async function listing(token: string, label: string, max: number, flag = '', query = '') {
+  return (await listPage(token, label, max, flag, query)).ids
+}
+export async function listPage(token: string, label: string, max: number, flag = '', query = '') {
   const params = new URLSearchParams({
     maxResults: String(max),
     fields: 'messages(id),resultSizeEstimate,nextPageToken',
@@ -240,14 +243,14 @@ export async function listing(token: string, label: string, max: number, flag = 
   if (flag && flag !== label) params.append('labelIds', flag)
   const q = [expression(label), query].filter(Boolean).join(' ')
   if (q) params.set('q', q)
-  const r = await gmail<{ messages?: { id: string }[]; resultSizeEstimate?: number }>(
+  const r = await gmail<{ messages?: { id: string }[]; resultSizeEstimate?: number; nextPageToken?: string }>(
     token,
     'messages?' + params,
   )
   if (!r.messages && r.resultSizeEstimate !== 0) throw Error('Incomplete listing')
   const ids = (r.messages ?? []).map((m) => m.id)
   if (ids.length > max || ids.some((id) => !valid(id))) throw Error('Invalid listing')
-  return [...new Set(ids)]
+  return { ids: [...new Set(ids)], more: !!r.nextPageToken }
 }
 export function insert(s: State, label: string, id: string, read: boolean, starred: boolean, draft?: string) {
   const m: Message = add(s, { subject: '', body: '', file: 'none' }, s.view, read)
@@ -360,6 +363,8 @@ export type MailSearch = {
   // Find issues a ServerId in a real folder for each returned result.
   // Only those positions can be fetched, and only in their issued folder.
   collections?: Record<number, string>
+  more?: boolean
+  attachments?: number[]
 }
 export const searchLifetime = 300000
 export function rememberSearch(cache: SyncKvStorage, key: string, entry: MailSearch) {

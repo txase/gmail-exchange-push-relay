@@ -163,23 +163,26 @@ function endpoint(m: Message) {
   return 'messages/' + m.remote
 }
 export class StaleMessage extends Error {}
-// Fetch previews without transferring inline data, MIME bodies or file bytes.
-// The full message is still fetched on demand through Reader.
-const partFields = 'filename,mimeType,body(attachmentId)'
-const previewFields = [1, 2, 3, 4].reduce((nested) => partFields + ',parts(' + nested + ')', partFields)
+// Gmail charges by format even when a fields mask excludes body data.
+// Reserve full/raw requests for messages that Mail asks to open.
+const previewParams = new URLSearchParams({
+  format: 'metadata',
+  fields: 'id,labelIds,internalDate,snippet,payload(headers)',
+})
+for (const name of ['Subject', 'From', 'To', 'Cc', 'Date']) previewParams.append('metadataHeaders', name)
 export async function preview(token: string, m: Message) {
-  const fields = 'id,labelIds,internalDate,snippet,payload(headers,' + previewFields + ')'
-  const mail = await gmail<Mail>(token, endpoint(m) + '?format=full&fields=' + encodeURIComponent(fields))
+  const mail = await gmail<Mail>(token, endpoint(m) + '?' + previewParams)
   if (mail.id !== m.remote) throw new StaleMessage()
+  const parts = mail.payload ?? {}
+  const date = new Date(mail.internalDate ? Number(mail.internalDate) : Date.parse(header(parts, 'date')))
   return {
     labels: mail.labelIds ?? [],
-    from: header(mail.payload, 'from'),
-    to: header(mail.payload, 'to'),
-    cc: header(mail.payload, 'cc'),
-    subject: header(mail.payload, 'subject') || '(No subject)',
-    date: new Date(Number(mail.internalDate)).toISOString(),
+    from: header(parts, 'from'),
+    to: header(parts, 'to'),
+    cc: header(parts, 'cc'),
+    subject: header(parts, 'subject') || '(No subject)',
+    date: Number.isFinite(date.getTime()) ? date.toISOString() : undefined,
     snippet: Array.from(clean(mail.snippet)).slice(0, 255).join(''),
-    attachments: extract(mail.payload).files.length > 0,
   }
 }
 export function inView(label: string, labels: string[]) {

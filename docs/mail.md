@@ -201,13 +201,13 @@ Matching requires a single upload-only ActiveSync 16.0 MIME Add, current sync ke
 
 Choose an older message that still has Gmail’s Inbox label. In the relay Inbox in Apple Mail, choose **Current Mailbox**, type a distinctive word from its subject and submit with the keyboard. After a few seconds, refresh **Recent activity**.
 
-- **Find · Inbox** shows how many results the relay returned on this page and the total available within the 100-result limit. Open one to check that Mail can fetch the message. **Find · Mailbox** means the phone omitted the folder ID. Gmail excludes Spam and Trash from this search.
+- **Find · Inbox** shows how many results the relay returned on this page and the total available within the 100-result limit. The entry also counts results older than 30 days on that page. **Capped** means Gmail has more matches. Open one result to check that Mail can retrieve it. **Find · Mailbox** means the phone omitted the folder ID. Gmail excludes Spam and Trash from this search.
 - **Search · Mailbox** indicates the older ActiveSync search command. A store status means the relay rejected the search.
 - **Sync** and **Ping** alone show routine checks. **ResolveRecipients** and **Directory** concern address lookups. When reporting a problem, share the time and relevant activity lines. Leave out the search terms and message contents.
 
 The paired folder trial accepts the newer Find command used by Apple Mail without negotiating full ActiveSync 16.1 support. It searches Gmail independently of the phone’s sync window. Try words, quoted phrases or simple filters such as `subject:invoice` and `from:person@example.org`. Gmail matches words differently from Exchange. A trailing wildcard is treated as a word search. Complex expressions, directory lookups and recursive searches under a parent label are unsupported.
 
-Find requests use the existing Gmail grant. A new search lists up to 100 matching IDs, then retrieves at most four previews per page. Full messages and attachment bytes are fetched on request. Search results use temporary IDs for viewing only. Searches share the existing six-list cache and five-minute lifetime. Repeat the search if a result expires.
+Find requests use the existing Gmail grant. A new nonempty search uses two Gmail ID lists, one for matches and one for attachment indicators. Each page retrieves metadata for up to four results. Some responses omit the preview text. Full messages and attachment bytes are fetched on request. Under [Google’s published quotas](https://developers.google.com/workspace/gmail/api/guides/quotas), the first 100 matches cost about 2,010 units before opens, retries and other sync activity. The standard per-user allowance is 6,000 units per minute. If the log reports a Gmail quota limit, let the account rest for a minute before retrying. Search results use temporary IDs for viewing only. Searches share the existing six-list cache and five-minute lifetime. Repeat the search if a result expires.
 
 ## Pilot boundaries
 

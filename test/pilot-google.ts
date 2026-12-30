@@ -75,6 +75,13 @@ export async function fakeGmail(path: string, req: Request, url: URL) {
     return json({ historyId: '600', history: [{ id: '599', messagesAdded: [{ message: msg('arrival') }] }] })
   if (path === 'messages' && req.method === 'GET') {
     const labels = q.getAll('labelIds')
+    if (q.get('q') === '"overquota"')
+      return Response.json(
+        { error: { message: 'private failure', errors: [{ reason: 'userRateLimitExceeded' }] } },
+        { status: 403 },
+      )
+    if (q.get('q')?.endsWith(' has:attachment'))
+      return json({ messages: [{ id: 'ancient' }], resultSizeEstimate: 1 })
     // This message was never returned in any sync window.
     if (['"lighthouse"', 'subject:"lighthouse"'].includes(q.get('q') ?? '') && labels.join() === 'INBOX')
       return json({ messages: [{ id: 'ancient' }], resultSizeEstimate: 1 })
@@ -139,13 +146,28 @@ export async function fakeGmail(path: string, req: Request, url: URL) {
     return json({ id: 'out-' + sent.length })
   }
   const [, id, op] = path.split('/')
+  if (id === 'ancient' && req.method === 'GET' && q.get('format') === 'metadata') {
+    if (!q.getAll('metadataHeaders').includes('Date') || !q.getAll('metadataHeaders').includes('Subject'))
+      throw Error('Missing Find headers')
+    return json({
+      id,
+      labelIds: ['INBOX', 'UNREAD'],
+      snippet: 'Preview only',
+      payload: {
+        headers: [
+          { name: 'Subject', value: 'lighthouse' },
+          { name: 'Date', value: 'Sun, 13 Jan 2019 23:00:00 +0000' },
+        ],
+      },
+    })
+  }
   if (id === 'ancient' && req.method === 'GET' && op === 'attachments') return json({ data: 'cGRm' })
   if (id === 'ancient' && req.method === 'GET' && !op)
     return json({
       id,
       labelIds: ['INBOX', 'UNREAD'],
       internalDate: String(Date.parse('2019-01-13T23:00:00.000Z')),
-      snippet: q.has('fields') && !q.get('fields').includes('data') ? 'Preview only' : 'Full message',
+      snippet: 'Full message',
       sizeEstimate: 100,
       payload: {
         headers: [{ name: 'Subject', value: 'lighthouse' }],

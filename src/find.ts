@@ -2,18 +2,48 @@ import { all, get, sub, page, type Tag } from './codec.ts'
 import { hash } from './credentials.ts'
 import {
   listing,
+  listPage,
   rememberSearch,
   searchLifetime,
   searchMessage,
   type MailSearch,
   type Tree,
 } from './folders.ts'
-import { GmailNotFound } from './google.ts'
+import { ConnectionFailure, GmailHttpError, GmailNotFound, TooLarge } from './google.ts'
 import { inView, preview } from './inbox.ts'
 import { A, E, I } from './mail.ts'
 
 const F = page(25)
 const E2 = page(22)
+const limit = 100
+
+export class FindFailure extends Error {
+  constructor(stage: string, error: unknown) {
+    const status =
+      error instanceof GmailHttpError || error instanceof ConnectionFailure ? error.status : undefined
+    const quota = status === 429 || (error instanceof GmailHttpError && error.quota)
+    super(
+      stage +
+        ' · ' +
+        (quota
+          ? 'Gmail rate or quota limit'
+          : status
+            ? 'Gmail HTTP ' + status
+            : error instanceof TooLarge
+              ? 'Response too large'
+              : 'Request failed'),
+    )
+  }
+}
+
+async function request<T>(stage: string, task: Promise<T>) {
+  try {
+    return await task
+  } catch (e) {
+    if (e instanceof GmailHttpError && e.status === 401) throw e
+    throw new FindFailure(stage, e)
+  }
+}
 
 // Translate a bounded subset of KQL. Only emit operators we understand.
 // In particular a user-supplied term must not select a different Gmail label.
@@ -94,19 +124,43 @@ export async function findMail(
   const range = get(options, 'Range', '0-3')
   if (all(options, 'Range').length > 1 || !/^\d{1,3}-\d{1,3}$/.test(range)) return invalid('Invalid range')
   const [start, end] = range.split('-').map(Number)
-  if (start > end || start >= 100) return invalid('Range outside search limit')
+  const scope = !folder ? 'Mailbox' : folder.label === 'INBOX' ? 'Inbox' : 'Folder'
 
   // Bind continuation pages to both SearchId and criteria. No query, SearchId,
   // headers or snippets are kept in the six-entry mailbox cache.
   const key = 'search:f' + hash(JSON.stringify([id, folder?.id, terms])).slice(0, 16)
   let entry = cache.get<MailSearch>(key)
   if (entry && entry.when <= Date.now() - searchLifetime) entry = undefined
+  // Mail may probe once past the last page even after receiving Total.
+  // Return an empty success without waking Gmail or dropping earlier hits.
+  const available = entry?.ids.filter(Boolean).length
+  if (available !== undefined && start >= available && (end >= start || start === available)) {
+    return respond(
+      1,
+      scope + ' · End of results · ' + available + (entry?.more ? ' (capped)' : '') + ' · requested ' + range,
+      F('Total', available),
+    )
+  }
+  if (start > end) return invalid('Invalid range')
   if (!entry && start) return respond(4, 'Restart search at first page')
   const access = await token()
   if (!entry) {
-    const ids = await listing(access, folder?.label ?? '', 100, '', terms)
+    const label = folder?.label ?? ''
+    const { ids, more } = await request('List matches', listPage(access, label, limit, '', terms))
+    // Metadata lacks the MIME tree. One extra ID list preserves paperclips
+    // without charging for a full message read on every result.
+    const files = new Set(
+      ids.length
+        ? await request(
+            'Check attachments',
+            listing(access, label, limit, '', '(' + terms + ') has:attachment'),
+          )
+        : [],
+    )
     entry = {
       ids,
+      more,
+      attachments: ids.flatMap((id, i) => (files.has(id) ? [i] : [])),
       when: Date.now(),
       folder: 's' + hash(JSON.stringify([key, ids])).slice(0, 16),
       collections: {},
@@ -117,12 +171,15 @@ export async function findMail(
   const positions = entry.ids.flatMap((id, i) => (id ? [i] : []))
   const batch = positions.slice(start, Math.min(end + 1, start + 4))
   const messages = batch.map((index) => searchMessage(entry, index))
-  const summaries = await Promise.all(
-    messages.map((m) =>
-      preview(access, m).catch((e) => {
-        if (e instanceof GmailNotFound) return
-        throw e
-      }),
+  const summaries = await request(
+    'Read metadata · requested ' + range,
+    Promise.all(
+      messages.map((m) =>
+        preview(access, m).catch((e) => {
+          if (e instanceof GmailNotFound) return
+          throw e
+        }),
+      ),
     ),
   )
   current()
@@ -146,14 +203,14 @@ export async function findMail(
         F(
           'Properties',
           E('Subject', mail.subject),
-          E('DateReceived', mail.date),
+          mail.date ? E('DateReceived', mail.date) : undefined,
           E('DisplayTo', mail.to),
           mail.cc ? F('DisplayCc', mail.cc) : undefined,
           E('Importance', 1),
           E('Read', labels.includes('UNREAD') ? 0 : 1),
           E2('IsDraft', labels.includes('DRAFT') ? 1 : 0),
-          F('Preview', mail.snippet),
-          F('HasAttachments', mail.attachments ? 1 : 0),
+          mail.snippet ? F('Preview', mail.snippet) : undefined,
+          entry.attachments ? F('HasAttachments', entry.attachments.includes(index) ? 1 : 0) : undefined,
           E('From', mail.from),
         ),
       ),
@@ -161,10 +218,24 @@ export async function findMail(
   }
   rememberSearch(cache, key, entry)
   const total = entry.ids.filter(Boolean).length
-  const scope = !folder ? 'Mailbox' : folder.label === 'INBOX' ? 'Inbox' : 'Folder'
+  // Count only older messages actually sent on this page. No individual dates
+  // or message identifiers go into the activity log.
+  const cutoff = Date.now() - 30 * 86400000
+  const older = results.filter(
+    (hit) => Date.parse(get(sub(hit, 'Properties'), 'DateReceived')) < cutoff,
+  ).length
+  const sent = results.length ? start + 1 + '–' + (start + results.length) : '0'
   return respond(
     1,
-    scope + ' · ' + results.length + ' of ' + total + ' returned',
+    scope +
+      ' · ' +
+      sent +
+      ' of ' +
+      total +
+      (entry.more ? ' (capped)' : '') +
+      (results.length ? ' · ' + older + ' older than 30 days' : '') +
+      ' · requested ' +
+      range,
     ...results,
     results.length ? F('Range', start + '-' + (start + results.length - 1)) : undefined,
     F('Total', total),
