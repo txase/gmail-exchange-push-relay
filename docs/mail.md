@@ -197,6 +197,14 @@ Matching requires a single upload-only ActiveSync 16.0 MIME Add, current sync ke
 - Choose 12, 50 or 100 recent messages per folder outside the Inbox. The Inbox uses automatic paging with an optional older unread window. Server search supports text phrases and dates in one folder or the mailbox, up to 100 results in pages of four. Only six lists of result IDs are kept. References expire after five minutes. Repeat the search if needed. Search results outside the synced window are for viewing.
 - Starting the trial broadens the Gmail watch to include non-Inbox changes. Signed notifications use Gmail history to identify which folders to refresh. Incomplete history can trigger a broader refresh. Stopping the trial requests the standard watch again. Opening folders adds Gmail list calls and storage activity. Start small and monitor Cloudflare usage before expanding.
 
+#### Checking search beyond the sync window
+
+Choose a message older than the phone's sync range that still has Gmail's Inbox label. From the relay Inbox in Apple Mail, search **Current Mailbox** for a distinctive word in its subject. Submit the search with the keyboard, wait a few seconds and refresh **Recent activity**. The relay applies any date filters the phone sends. It does not add the sync window to the Gmail search.
+
+- **Search · Mailbox** shows how many results the relay returned on this page and how many it found within the 100-result limit. A store status means the relay rejected the search.
+- **Unsupported · Find** means the client tried a newer search command the relay does not handle. **ResolveRecipients** and **Directory** concern address lookups. Neither confirms a mailbox search.
+- **Sync** and **Ping** alone show routine mail checks. They cannot establish that Mail searched Gmail. When reporting a problem, share the time and relevant activity lines. Leave out the search terms and message contents.
+
 ## Pilot boundaries
 
 - Up to eight Gmail accounts and 24 device logins in total. Each account has a separate SQLite-backed Durable Object. The owner registry maps a generated login to exactly one account. Separate app passwords are required even when adding the same phone to several accounts.

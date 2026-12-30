@@ -759,7 +759,15 @@ export class Pilot {
     if (cmd === 'Search') {
       const result = await search(n!, await this.opt.token(), this.tree, this.opt.email, this.kv)
       this.current()
-      this.opt.log('Search', 'Search reply prepared')
+      const store = sub(sub(result, 'Response'), 'Store')
+      const status = get(store, 'Status')
+      const source = get(sub(n, 'Store'), 'Name').toLowerCase()
+      const kind = source === 'mailbox' ? 'Mailbox' : source === 'gal' ? 'Directory' : 'Other store'
+      const summary =
+        status === '1'
+          ? all(store, 'Result').length + ' of ' + get(store, 'Total') + ' returned'
+          : 'Store status ' + status
+      this.opt.log('Search', kind + ' · ' + summary)
       return reply(result)
     }
     if (cmd === 'ItemOperations') {

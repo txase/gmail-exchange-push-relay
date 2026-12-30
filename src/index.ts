@@ -627,6 +627,13 @@ export class Mailbox extends DurableObject<Env> {
       return json({ ok: true })
     }
     if (!current) return json({}, 404)
+    if (path === '/_unsupported' && data.device) {
+      if (this.trial(data.device) && !this.kv.get('revoked:' + data.device)) {
+        const name = data.mode === 'Find' || data.mode === 'ResolveRecipients' ? data.mode : 'Other command'
+        this.log('Unsupported', name + ' · HTTP 501', data.device)
+      }
+      return json({})
+    }
     if (path === '/_capabilities' && data.device) {
       const mode = this.trial(data.device)
       const allow = current.writeAfter !== undefined
@@ -1580,15 +1587,27 @@ export default {
     }
     const cmd = commands.find((c) => c.toLowerCase() === q.cmd?.toLowerCase())
     if (!options && (!q.id || q.id.length > 128)) return fail(400)
-    if (!options && !cmd) return fail(501)
+    const unsupported = !options && !cmd
     const id = options ? '' : hash(cred.user + ':' + q.id).slice(0, 32)
+    // An unsupported request must never pair a new device. Check credentials
+    // without binding, as for OPTIONS, then compare the existing binding.
     const checked = await access.fetch('https://registry/phone', {
       method: 'POST',
-      body: JSON.stringify({ ...cred, queryUser: q.user || '', device: id }),
+      body: JSON.stringify({ ...cred, queryUser: q.user || '', device: unsupported ? '' : id }),
     })
-    if (!checked.ok) return denied()
+    if (!checked.ok) return unsupported ? fail(501) : denied()
     const { box, bound } = await checked.json<{ box: string; bound?: string }>()
     if (box !== 'demo' && !/^gmail-[\w-]{22}$/.test(box)) return fail(401)
+    if (unsupported) {
+      if (bound === id && box !== 'demo') {
+        const mode = ['Find', 'ResolveRecipients'].find((name) => name.toLowerCase() === q.cmd?.toLowerCase())
+        await env.MAIL.getByName(box).fetch('https://mailbox/_unsupported', {
+          method: 'POST',
+          body: JSON.stringify({ device: id, mode }),
+        })
+      }
+      return fail(501)
+    }
     if (options) {
       if (bound && box !== 'demo') {
         const status = await env.MAIL.getByName(box).fetch('https://mailbox/_capabilities', {

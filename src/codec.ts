@@ -191,6 +191,8 @@ const codes: Record<number, string> = {
   20: 'Provision',
 }
 export const commands = Object.values(codes)
+// Recognize these compact requests for diagnostics without advertising support.
+const diagnosticCodes: Record<number, string> = { 21: 'ResolveRecipients', 23: 'Find' }
 export function query(url: URL) {
   const params = new URLSearchParams()
   url.searchParams.forEach((v, k) => params.set(k.toLowerCase(), v))
@@ -221,5 +223,5 @@ export function query(url: URL) {
     if (tag === 8) user = v.toString()
     if (tag === 7) multi = !!(v[0] & 2)
   }
-  return { cmd: codes[buf[1]], id, multi, user, version: buf[0] }
+  return { cmd: codes[buf[1]] ?? diagnosticCodes[buf[1]], id, multi, user, version: buf[0] }
 }

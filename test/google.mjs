@@ -134,7 +134,14 @@ export async function google(origin, t) {
           0,
           0,
         ]).toString('base64')
-      const query = compact || 'Cmd=' + n.name + '&DeviceId=SameDevice&User=' + user
+      const query =
+        compact ||
+        'Cmd=' +
+          (protocol.command ?? n.name) +
+          '&DeviceId=' +
+          (protocol.device ?? 'SameDevice') +
+          '&User=' +
+          user
       const r = await fetch(origin + '/Microsoft-Server-ActiveSync?' + query, {
         method: 'POST',
         headers: {

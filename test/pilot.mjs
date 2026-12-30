@@ -206,6 +206,7 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
   const hit = await request(I('ItemOperations', I('Fetch', Q('LongId', longId))))
   assert.equal(get(sub(sub(sub(hit, 'Response'), 'Fetch'), 'Properties'), 'Subject'), 'invoice old')
   assert.equal(encode(Q('LongId'))[6], 0x18)
+  const latestActivity = async () => (await owner('health', { box })).events[0]
   const scoped = Q(
     'Search',
     Q(
@@ -222,6 +223,7 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
     assert.equal(get(store, 'Total'), '1')
     assert.equal(get(item, 'CollectionId'), inbox)
     assert.equal(get(sub(item, 'Properties'), 'DateReceived'), '2019-01-13T23:00:00.000Z')
+    assert.equal((await latestActivity()).note, 'Mailbox · 1 of 1 returned')
     const fetch = I(
       'Fetch',
       I('Store', 'Mailbox'),
@@ -231,7 +233,32 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
     const opened = await request(I('ItemOperations', fetch))
     assert.equal(get(sub(sub(sub(opened, 'Response'), 'Fetch'), 'Properties'), 'Subject'), 'lighthouse')
   }
-  console.log('PASS older Inbox search with both collection and search IDs')
+  const rejectedSearch = Q(
+    'Search',
+    Q(
+      'Store',
+      Q('Name', 'Mailbox'),
+      Q('Query', Q('And', A('CollectionId', 'bad'), Q('FreeText', 'lighthouse'))),
+    ),
+  )
+  await request(rejectedSearch)
+  assert.equal((await latestActivity()).note, 'Mailbox · Store status 2')
+  assert.doesNotMatch(readOnly.get('MS-ASProtocolCommands'), /Find|ResolveRecipients/)
+  const prior = await latestActivity()
+  await request(scoped, 501, undefined, undefined, { command: 'Find', device: 'DifferentDevice' })
+  assert.deepEqual(await latestActivity(), prior)
+  for (const [protocol, name] of [
+    [{ command: 'Find' }, 'Find'],
+    [{ compact: 160, code: 23 }, 'Find'],
+    [{ command: 'ResolveRecipients' }, 'ResolveRecipients'],
+    [{ compact: 160, code: 21 }, 'ResolveRecipients'],
+    [{ command: 'PrivateCommand' }, 'Other command'],
+  ]) {
+    await request(scoped, 501, undefined, undefined, protocol)
+    assert.equal((await latestActivity()).note, name + ' · HTTP 501')
+  }
+  assert.doesNotMatch(JSON.stringify((await owner('health', { box })).events), /lighthouse|PrivateCommand/i)
+  console.log('PASS older Inbox search, combined IDs, paired-only redacted search diagnostics')
   assert.equal(encode(C('MIME'))[6], 0x10)
   console.log(
     'PASS isolated trial folders, virtual and real parents, archived mail, drafts, scoped attachments, preview protection, server search and long ID',
