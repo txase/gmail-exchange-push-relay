@@ -76,8 +76,14 @@ export async function fakeGmail(path: string, req: Request, url: URL) {
   if (path === 'messages' && req.method === 'GET') {
     const labels = q.getAll('labelIds')
     // This message was never returned in any sync window.
-    if (q.get('q') === '"lighthouse"' && labels.join() === 'INBOX')
+    if (['"lighthouse"', 'subject:"lighthouse"'].includes(q.get('q') ?? '') && labels.join() === 'INBOX')
       return json({ messages: [{ id: 'ancient' }], resultSizeEstimate: 1 })
+    if (q.get('q') === '"voidresult"') return json({ resultSizeEstimate: 0 })
+    if (q.get('q') === '"vanished"')
+      return json({
+        messages: [{ id: 'missing' }, { id: 'old' }, { id: 'ancient' }, { id: 'recent' }],
+        resultSizeEstimate: 4,
+      })
     let list = [...items].filter(
       ([, l]) =>
         labels.every((x) => l.includes(x)) &&
@@ -133,16 +139,21 @@ export async function fakeGmail(path: string, req: Request, url: URL) {
     return json({ id: 'out-' + sent.length })
   }
   const [, id, op] = path.split('/')
+  if (id === 'ancient' && req.method === 'GET' && op === 'attachments') return json({ data: 'cGRm' })
   if (id === 'ancient' && req.method === 'GET' && !op)
     return json({
       id,
-      labelIds: ['INBOX'],
+      labelIds: ['INBOX', 'UNREAD'],
       internalDate: String(Date.parse('2019-01-13T23:00:00.000Z')),
+      snippet: q.has('fields') && !q.get('fields').includes('data') ? 'Preview only' : 'Full message',
       sizeEstimate: 100,
       payload: {
         headers: [{ name: 'Subject', value: 'lighthouse' }],
-        mimeType: 'text/plain',
-        body: { data: 'aGk', size: 2 },
+        mimeType: 'multipart/mixed',
+        parts: [
+          { mimeType: 'text/plain', body: { data: 'aGk', size: 2 } },
+          { mimeType: 'application/pdf', filename: 'old.pdf', body: { attachmentId: 'pdf', size: 3 } },
+        ],
       },
     })
   if (id?.match(/^draft-\d+$/)) newDraftReads++

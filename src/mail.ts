@@ -32,6 +32,7 @@ export const fileSizes = {
 }
 export type Draft = { subject: string; body: string; file: keyof typeof fileSizes }
 export type Message = Draft & {
+  findFolder?: string
   remote?: string
   label?: string
   starred?: boolean
@@ -336,6 +337,7 @@ export function sync(
   // Numeric per-command status, or the ServerId of a confirmed draft Add.
   readResults?: ReadonlyMap<Tag, number | string>,
   extra?: { folders: string[]; respond: (col: Tag) => Tag },
+  findHit?: (folder: string, id: string) => Message | undefined,
 ) {
   if (state.mailbox && !render) throw Error('Missing Gmail renderer')
   const budget = { left: 40_000_000 }
@@ -397,7 +399,9 @@ export function sync(
     const createdDrafts = new Set(client.draftAdds)
     for (const op of sub(c, 'Commands')?.children ?? []) {
       const id = get(op, 'ServerId'),
-        m = state.messages.find((m) => m.folder === f && m.id === id)
+        m =
+          state.messages.find((m) => m.folder === f && m.id === id) ??
+          (op.name === 'Fetch' ? findHit?.(f, id) : undefined)
       if (state.view && op.name === 'Delete' && readResults?.get(op) === 1) continue
       if (op.name === 'Add') {
         const result = readResults?.get(op)

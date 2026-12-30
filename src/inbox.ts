@@ -163,6 +163,25 @@ function endpoint(m: Message) {
   return 'messages/' + m.remote
 }
 export class StaleMessage extends Error {}
+// Fetch previews without transferring inline data, MIME bodies or file bytes.
+// The full message is still fetched on demand through Reader.
+const partFields = 'filename,mimeType,body(attachmentId)'
+const previewFields = [1, 2, 3, 4].reduce((nested) => partFields + ',parts(' + nested + ')', partFields)
+export async function preview(token: string, m: Message) {
+  const fields = 'id,labelIds,internalDate,snippet,payload(headers,' + previewFields + ')'
+  const mail = await gmail<Mail>(token, endpoint(m) + '?format=full&fields=' + encodeURIComponent(fields))
+  if (mail.id !== m.remote) throw new StaleMessage()
+  return {
+    labels: mail.labelIds ?? [],
+    from: header(mail.payload, 'from'),
+    to: header(mail.payload, 'to'),
+    cc: header(mail.payload, 'cc'),
+    subject: header(mail.payload, 'subject') || '(No subject)',
+    date: new Date(Number(mail.internalDate)).toISOString(),
+    snippet: Array.from(clean(mail.snippet)).slice(0, 255).join(''),
+    attachments: extract(mail.payload).files.length > 0,
+  }
+}
 export function inView(label: string, labels: string[]) {
   if (label === 'SEARCH') return true
   if (label === 'TRASH' || label === 'SPAM') return labels.includes(label)
@@ -455,6 +474,7 @@ export async function gmailSync(
   token: () => Promise<string>,
   results?: ReadonlyMap<Tag, number | string>,
   draftFields = false,
+  findHit?: (folder: string, id: string) => Message | undefined,
 ) {
   const work: { m: Message; opt: Pref; node: Tag; isAdd: boolean }[] = []
   const root = sync(
@@ -467,6 +487,8 @@ export async function gmailSync(
       return node
     },
     results,
+    undefined,
+    findHit,
   )
   if (draftFields && results?.size) {
     for (const col of all(sub(root, 'Collections'), 'Collection')) {
@@ -518,7 +540,9 @@ export async function gmailItems(
         const folder = get(op, 'CollectionId'),
           long = get(op, 'LongId'),
           m = s.messages.find((x) =>
-            long ? x.id === long && x.label === 'SEARCH' : x.id === id && x.folder === folder,
+            long
+              ? x.id === long && x.label === 'SEARCH' && (!folder || !x.findFolder || folder === x.findFolder)
+              : x.id === id && (x.findFolder ?? x.folder) === folder,
           )
         const props = m ? I('Properties', ...(await reader.content(m, prefs(opt), s.mailbox!))) : undefined
         items.push(

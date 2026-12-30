@@ -16,6 +16,7 @@ import {
   folderSync,
   search,
   searchMessage,
+  searchLifetime,
   delivered,
   type View,
   type Tree,
@@ -36,6 +37,7 @@ import {
   observeDrafts,
 } from './draft-status.ts'
 import { securityHeaders } from './access.ts'
+import { findMail } from './find.ts'
 
 const reply = (root: Tag) =>
   new Response(wire(root), { headers: { ...securityHeaders, 'Content-Type': wbxml } })
@@ -550,7 +552,10 @@ export class Pilot {
       if (grant) this.opt.log('Inbox paging', 'Window increased to ' + v.state.history!.depth)
       const results = await this.operations(col, v, f)
       const req = A('Sync', A('Collections', col))
-      const render = () => gmailSync(req, v.state, v.client, this.opt.token, results, this.opt.draftFields)
+      const render = () =>
+        gmailSync(req, v.state, v.client, this.opt.token, results, this.opt.draftFields, (folder, id) =>
+          this.findHit(folder, id),
+        )
       let result: Tag
       try {
         result = await render()
@@ -635,21 +640,34 @@ export class Pilot {
     )
     return response
   }
+  private searches?: MailSearch[]
   private searchItems(key: string) {
     if (!/^s[a-f0-9]{16}$/.test(key)) return []
-    const entry = [...this.kv.list<MailSearch>({ prefix: 'search:' })].find(([, v]) => v.folder === key)?.[1]
-    return entry && entry.when > Date.now() - 300000 ? entry.ids.map((_, i) => searchMessage(entry, i)) : []
+    this.searches ??= [...this.kv.list<MailSearch>({ prefix: 'search:' })].map(([, v]) => v)
+    const entry = this.searches.find((v) => v.folder === key)
+    if (!entry || entry.when <= Date.now() - searchLifetime) return []
+    return entry.ids.flatMap((_, i) =>
+      entry.collections && !entry.collections[i] ? [] : [searchMessage(entry, i)],
+    )
+  }
+  // Only Fetch may resolve temporary IDs. Keep them out of sync state,
+  // delivery acknowledgements and all Gmail mutation paths.
+  private findHit(folder: string, id: string) {
+    if (!/^s[a-f0-9]{16}:[1-9]\d{0,2}$/.test(id) || !this.find(folder)) return
+    return this.searchItems(id.split(':')[0]).find((m) => m.id === id && m.findFolder === folder)
   }
   private messages(n: Tag) {
     const s: State = { ...newState(), mailbox: this.opt.email }
     const ids = new Set<string>()
     for (const op of all(n, 'Fetch').slice(0, 12)) {
+      const hit = this.findHit(get(op, 'CollectionId'), get(op, 'ServerId'))
+      if (hit) s.messages.push(hit)
       // A Search result can point to an item outside the synced folder.
       // Select the same lookup key gmailItems uses when both IDs arrive.
       const folder =
+        get(op, 'FileReference').match(/^g([a-zA-Z0-9]+)\./)?.[1] ||
         get(op, 'LongId').split(':')[0] ||
-        get(op, 'CollectionId') ||
-        get(op, 'FileReference').match(/^g([a-zA-Z0-9]+)\./)?.[1]
+        (!hit && get(op, 'CollectionId'))
       if (folder) ids.add(folder)
     }
     for (const id of ids) {
@@ -755,6 +773,12 @@ export class Pilot {
         )
       }
       return reply(G(cmd, ...parts))
+    }
+    if (cmd === 'Find') {
+      const { result, note } = await findMail(n!, this.opt.token, this.tree, this.kv, () => this.current())
+      this.current()
+      this.opt.log('Find', note)
+      return reply(result)
     }
     if (cmd === 'Search') {
       const result = await search(n!, await this.opt.token(), this.tree, this.opt.email, this.kv)

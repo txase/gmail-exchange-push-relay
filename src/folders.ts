@@ -230,7 +230,7 @@ export function folderSync(key: string, old: Tree | undefined, next: Tree) {
 function expression(label: string) {
   return label === 'ARCHIVE' ? '-in:inbox -in:sent -in:drafts -in:spam -in:trash' : ''
 }
-async function listing(token: string, label: string, max: number, flag = '', query = '') {
+export async function listing(token: string, label: string, max: number, flag = '', query = '') {
   const params = new URLSearchParams({
     maxResults: String(max),
     fields: 'messages(id),resultSizeEstimate,nextPageToken',
@@ -353,7 +353,20 @@ export function delivered(v: View, id: string) {
     ? m
     : undefined
 }
-export type MailSearch = { ids: string[]; when: number; folder: string }
+export type MailSearch = {
+  ids: string[]
+  when: number
+  folder: string
+  // Find issues a ServerId in a real folder for each returned result.
+  // Only those positions can be fetched, and only in their issued folder.
+  collections?: Record<number, string>
+}
+export const searchLifetime = 300000
+export function rememberSearch(cache: SyncKvStorage, key: string, entry: MailSearch) {
+  cache.put(key, entry)
+  const old = [...cache.list<MailSearch>({ prefix: 'search:' })].sort((a, b) => b[1].when - a[1].when)
+  for (const [k] of old.slice(6)) cache.delete(k)
+}
 export async function search(n: Tag, token: string, tree: Tree, email: string, cache: SyncKvStorage) {
   const store = sub(n, 'Store'),
     query = sub(store, 'Query'),
@@ -394,12 +407,10 @@ export async function search(n: Tag, token: string, tree: Tree, email: string, c
   const cacheKey = hash(JSON.stringify([label, terms])).slice(0, 16)
   const folder = 's' + cacheKey
   let entry = cache.get<MailSearch>('search:' + folder)
-  if (!entry || entry.when < Date.now() - 300000 || sub(opt, 'RebuildResults')) {
+  if (!entry || entry.when < Date.now() - searchLifetime || sub(opt, 'RebuildResults')) {
     const ids = await listing(token, label, 100, '', terms.join(' '))
     entry = { ids, when: Date.now(), folder: 's' + hash(JSON.stringify([folder, ids])).slice(0, 16) }
-    cache.put('search:' + folder, entry)
-    const old = [...cache.list<MailSearch>({ prefix: 'search:' })].sort((a, b) => b[1].when - a[1].when)
-    for (const [k] of old.slice(6)) cache.delete(k)
+    rememberSearch(cache, 'search:' + folder, entry)
   }
   const selected = entry.ids.slice(start, Math.min(start + 4, end + 1))
   const reader = new Reader(async () => token)
@@ -439,6 +450,7 @@ export function searchMessage(entry: MailSearch, index: number): Message {
     created: index + 1,
     rev: index + 1,
     label: 'SEARCH',
+    findFolder: entry.collections?.[index],
     remote: entry.ids[index],
     date: '',
     subject: '',

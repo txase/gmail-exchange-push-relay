@@ -1,3 +1,4 @@
+import { exerciseFind } from './find.mjs'
 import { exerciseInbox, historyLimits } from './history.mjs'
 import { strict as assert } from 'node:assert'
 import { A, E, I, B, M, P, F, S, G } from '../src/mail.ts'
@@ -245,11 +246,12 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
   assert.equal((await latestActivity()).note, 'Mailbox · Store status 2')
   assert.doesNotMatch(readOnly.get('MS-ASProtocolCommands'), /Find|ResolveRecipients/)
   const prior = await latestActivity()
-  await request(scoped, 501, undefined, undefined, { command: 'Find', device: 'DifferentDevice' })
+  await request(scoped, 501, undefined, undefined, {
+    command: 'ResolveRecipients',
+    device: 'DifferentDevice',
+  })
   assert.deepEqual(await latestActivity(), prior)
   for (const [protocol, name] of [
-    [{ command: 'Find' }, 'Find'],
-    [{ compact: 160, code: 23 }, 'Find'],
     [{ command: 'ResolveRecipients' }, 'ResolveRecipients'],
     [{ compact: 160, code: 21 }, 'ResolveRecipients'],
     [{ command: 'PrivateCommand' }, 'Other command'],
@@ -257,6 +259,7 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
     await request(scoped, 501, undefined, undefined, protocol)
     assert.equal((await latestActivity()).note, name + ' · HTTP 501')
   }
+  await exerciseFind({ request, b, inbox, archive, sync, keys, stats, activity: latestActivity })
   assert.doesNotMatch(JSON.stringify((await owner('health', { box })).events), /lighthouse|PrivateCommand/i)
   console.log('PASS older Inbox search, combined IDs, paired-only redacted search diagnostics')
   assert.equal(encode(C('MIME'))[6], 0x10)

@@ -199,11 +199,15 @@ Matching requires a single upload-only ActiveSync 16.0 MIME Add, current sync ke
 
 #### Checking search beyond the sync window
 
-Choose a message older than the phone's sync range that still has Gmail's Inbox label. From the relay Inbox in Apple Mail, search **Current Mailbox** for a distinctive word in its subject. Submit the search with the keyboard, wait a few seconds and refresh **Recent activity**. The relay applies any date filters the phone sends. It does not add the sync window to the Gmail search.
+Choose an older message that still has Gmail’s Inbox label. In the relay Inbox in Apple Mail, choose **Current Mailbox**, type a distinctive word from its subject and submit with the keyboard. After a few seconds, refresh **Recent activity**.
 
-- **Search · Mailbox** shows how many results the relay returned on this page and how many it found within the 100-result limit. A store status means the relay rejected the search.
-- **Unsupported · Find** means the client tried a newer search command the relay does not handle. **ResolveRecipients** and **Directory** concern address lookups. Neither confirms a mailbox search.
-- **Sync** and **Ping** alone show routine mail checks. They cannot establish that Mail searched Gmail. When reporting a problem, share the time and relevant activity lines. Leave out the search terms and message contents.
+- **Find · Inbox** shows how many results the relay returned on this page and the total available within the 100-result limit. Open one to check that Mail can fetch the message. **Find · Mailbox** means the phone omitted the folder ID. Gmail excludes Spam and Trash from this search.
+- **Search · Mailbox** indicates the older ActiveSync search command. A store status means the relay rejected the search.
+- **Sync** and **Ping** alone show routine checks. **ResolveRecipients** and **Directory** concern address lookups. When reporting a problem, share the time and relevant activity lines. Leave out the search terms and message contents.
+
+The paired folder trial accepts the newer Find command used by Apple Mail without negotiating full ActiveSync 16.1 support. It searches Gmail independently of the phone’s sync window. Try words, quoted phrases or simple filters such as `subject:invoice` and `from:person@example.org`. Gmail matches words differently from Exchange. A trailing wildcard is treated as a word search. Complex expressions, directory lookups and recursive searches under a parent label are unsupported.
+
+Find requests use the existing Gmail grant. A new search lists up to 100 matching IDs, then retrieves at most four previews per page. Full messages and attachment bytes are fetched on request. Search results use temporary IDs for viewing only. Searches share the existing six-list cache and five-minute lifetime. Repeat the search if a result expires.
 
 ## Pilot boundaries
 

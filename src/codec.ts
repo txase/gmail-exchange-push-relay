@@ -189,10 +189,14 @@ const codes: Record<number, string> = {
   18: 'Ping',
   19: 'ItemOperations',
   20: 'Provision',
+  23: 'Find',
 }
-export const commands = Object.values(codes)
+// Mail sends Find even on a 16.0 account. Accept it without advertising
+// 16.1 or changing the other commands a client negotiates.
+export const commands = Object.values(codes).filter((cmd) => cmd !== 'Find')
+export const acceptedCommands = Object.values(codes)
 // Recognize these compact requests for diagnostics without advertising support.
-const diagnosticCodes: Record<number, string> = { 21: 'ResolveRecipients', 23: 'Find' }
+const diagnosticCodes: Record<number, string> = { 21: 'ResolveRecipients' }
 export function query(url: URL) {
   const params = new URLSearchParams()
   url.searchParams.forEach((v, k) => params.set(k.toLowerCase(), v))

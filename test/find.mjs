@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict'
+import { page, encode, get, sub, all } from '../src/codec.ts'
+import { A, B, I } from '../src/mail.ts'
+import { findTerms } from '../src/find.ts'
+
+const F = page(25)
+const searchId = '7dc6ffa0-2aa5-43f6-b441-bdda13785428'
+
+export async function exerciseFind({ request, b, inbox, archive, sync, keys, stats, activity }) {
+  // MS-ASWBXML 2.1.2.1.26 has two reserved tokens before Response.
+  for (const [tag, token] of Object.entries({
+    Find: 5,
+    SearchId: 6,
+    MailBoxSearchCriterion: 8,
+    FreeText: 11,
+    Response: 17,
+    Result: 18,
+    Properties: 19,
+    Preview: 20,
+    HasAttachments: 21,
+    Total: 22,
+    GalSearchCriterion: 25,
+    Picture: 34,
+  })) {
+    assert.deepEqual([...encode(F(tag)).slice(4)], [0, 25, token])
+  }
+  assert.equal(findTerms('subject: mobile'), 'subject:"mobile"')
+  assert.equal(
+    findTerms('From:person@example.org AND "saved words"'),
+    'from:"person@example.org" "saved words"',
+  )
+  assert.equal(findTerms('in:anywhere'), undefined)
+  assert.equal(findTerms('from:"x" OR'), undefined)
+
+  const query = (text = 'lighthouse', folder = inbox, range = '0-24') =>
+    F(
+      'Find',
+      F('SearchId', searchId),
+      F(
+        'ExecuteSearch',
+        F(
+          'MailBoxSearchCriterion',
+          F(
+            'Query',
+            A('Class', 'Email'),
+            folder ? A('CollectionId', folder) : undefined,
+            F('FreeText', text),
+          ),
+          F('Options', F('Range', range), F('DeepTraversal')),
+        ),
+      ),
+    )
+  const run = async (n, protocol = { header: '16.0' }) => {
+    const root = await request(n, 200, undefined, undefined, protocol)
+    assert.equal(root.page, 25)
+    assert.equal(root.name, 'Find')
+    assert.equal(get(root, 'Status'), '1')
+    const response = sub(root, 'Response')
+    assert.equal(sub(response, 'Store').page, 20)
+    assert.equal(get(response, 'Store'), 'Mailbox')
+    return response
+  }
+  await b.request(query(), 403)
+  const before = (await stats()).changes
+  const originalKey = keys[inbox]
+  for (const [text, protocol] of [
+    ['lighthouse', { header: '16.0' }],
+    ['subject: lighthouse', { compact: 160, code: 23 }],
+  ]) {
+    const response = await run(query(text), protocol)
+    assert.equal(get(response, 'Status'), '1')
+    assert.equal(get(response, 'Total'), '1')
+    assert.equal(get(response, 'Range'), '0-0')
+    assert.equal((await activity()).note, 'Inbox · 1 of 1 returned')
+    const hit = sub(response, 'Result')
+    assert.equal(get(hit, 'CollectionId'), inbox)
+    assert.equal(get(hit, 'Class'), 'Email')
+    assert.equal(sub(hit, 'ServerId').page, 0)
+    const id = get(hit, 'ServerId')
+    const props = sub(hit, 'Properties')
+    assert.equal(get(props, 'Subject'), 'lighthouse')
+    assert.equal(get(props, 'DateReceived'), '2019-01-13T23:00:00.000Z')
+    assert.equal(get(props, 'Read'), '0')
+    assert.equal(get(props, 'Preview'), 'Preview only')
+    assert.equal(get(props, 'HasAttachments'), '1')
+    assert(!sub(props, 'Body'))
+    const fetch = (folder) => I('Fetch', I('Store', 'Mailbox'), A('CollectionId', folder), A('ServerId', id))
+    const opened = await request(I('ItemOperations', fetch(inbox), fetch(archive)))
+    const [good, bad] = all(sub(opened, 'Response'), 'Fetch')
+    assert.equal(get(good, 'Status'), '1')
+    assert.equal(get(bad, 'Status'), '6')
+    const message = sub(good, 'Properties')
+    assert.equal(get(sub(message, 'Body'), 'Data'), 'hi')
+    const ref = get(sub(sub(message, 'Attachments'), 'Attachment'), 'FileReference')
+    const file = await request(I('ItemOperations', I('Fetch', B('FileReference', ref))))
+    assert.equal(get(sub(sub(sub(file, 'Response'), 'Fetch'), 'Properties'), 'Data'), 'cGRm')
+
+    const reply = await sync(inbox, [A('Fetch', A('ServerId', id))])
+    assert.equal(get(sub(sub(sub(reply, 'Responses'), 'Fetch'), 'ApplicationData'), 'Subject'), 'lighthouse')
+    assert(!sub(reply, 'Commands'))
+    const deletion = await sync(inbox, [A('Delete', A('ServerId', id))])
+    assert.equal(get(sub(sub(deletion, 'Responses'), 'Delete'), 'Status'), '8')
+    assert.equal(keys[inbox], originalKey)
+  }
+  const empty = await run(query('voidresult'))
+  assert.equal(get(empty, 'Total'), '0')
+  assert(!sub(empty, 'Result'))
+  assert(!sub(empty, 'Range'))
+  const changed = await run(query('vanished', inbox, '0-2'))
+  assert.equal(get(changed, 'Range'), '0-0')
+  assert.equal(get(changed, 'Total'), '2')
+  assert.equal(get(sub(sub(changed, 'Result'), 'Properties'), 'Subject'), 'lighthouse')
+  const next = await run(query('vanished', inbox, '1-3'))
+  assert.equal(get(sub(sub(next, 'Result'), 'Properties'), 'Subject'), 'invoice recent')
+  assert.equal(get(next, 'Range'), '1-1')
+  assert.equal(get(await run(query('wholebox', '', '4-7')), 'Status'), '4')
+  const first = await run(query('wholebox', ''))
+  assert.equal(get(first, 'Range'), '0-3')
+  assert.equal(all(first, 'Result').length, 4)
+  assert.equal(get(sub(first, 'Result'), 'CollectionId'), inbox)
+  const second = await run(query('wholebox', '', '4-7'))
+  assert.equal(get(second, 'Status'), '1')
+  assert.equal(get(second, 'Total'), get(first, 'Total'))
+  assert.notEqual(get(sub(second, 'Result'), 'ServerId'), get(sub(first, 'Result'), 'ServerId'))
+  for (const req of [
+    query('lighthouse', 'missing'),
+    query('in:anywhere'),
+    query('foo', inbox, '9-1'),
+    F('Find', F('SearchId', searchId), F('ExecuteSearch', F('GalSearchCriterion', F('Query', 'private')))),
+  ])
+    assert.equal(get(await request(req), 'Status'), '2')
+  assert.deepEqual((await stats()).changes, before)
+  console.log(
+    'PASS Find via named and compact URLs, old Inbox previews, paging, both fetch paths, attachment, isolation and no writes',
+  )
+}

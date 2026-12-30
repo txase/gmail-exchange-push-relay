@@ -60,7 +60,7 @@ import {
 } from './inbox.ts'
 import page from './index.html'
 import setupScript from '../scripts/google-cloud.sh'
-import { commands, query, wire, decode, get, sub, all, wbxml, type Tag } from './codec.ts'
+import { acceptedCommands, commands, query, wire, decode, get, sub, all, wbxml, type Tag } from './codec.ts'
 import {
   P,
   A,
@@ -629,7 +629,7 @@ export class Mailbox extends DurableObject<Env> {
     if (!current) return json({}, 404)
     if (path === '/_unsupported' && data.device) {
       if (this.trial(data.device) && !this.kv.get('revoked:' + data.device)) {
-        const name = data.mode === 'Find' || data.mode === 'ResolveRecipients' ? data.mode : 'Other command'
+        const name = data.mode === 'ResolveRecipients' ? data.mode : 'Other command'
         this.log('Unsupported', name + ' · HTTP 501', data.device)
       }
       return json({})
@@ -1191,7 +1191,8 @@ export class Mailbox extends DurableObject<Env> {
           )
           return await next
         }
-        if (isCompose(cmd) || cmd === 'Search') return new Response(null, { status: 403, headers: base })
+        if (isCompose(cmd) || cmd === 'Search' || cmd === 'Find')
+          return new Response(null, { status: 403, headers: base })
         if (cmd === 'Sync') {
           const next = this.queue.then(() =>
             this.syncInbox(n, id, connection, () => active() && !this.trial(id), token, signal!),
@@ -1226,8 +1227,8 @@ export class Mailbox extends DurableObject<Env> {
         return new Response(null, { status: 503, headers: { ...base, 'Retry-After': '60' } })
       }
     }
-    if (isCompose(cmd) || cmd === 'Search') {
-      const run = cmd === 'Search' ? this.experiment(id) : undefined
+    if (isCompose(cmd) || cmd === 'Search' || cmd === 'Find') {
+      const run = cmd === 'Search' || cmd === 'Find' ? this.experiment(id) : undefined
       if (run) {
         interruptPaging(run)
         noteScrollSearch(run)
@@ -1585,7 +1586,7 @@ export default {
     } catch {
       return fail(400)
     }
-    const cmd = commands.find((c) => c.toLowerCase() === q.cmd?.toLowerCase())
+    const cmd = acceptedCommands.find((c) => c.toLowerCase() === q.cmd?.toLowerCase())
     if (!options && (!q.id || q.id.length > 128)) return fail(400)
     const unsupported = !options && !cmd
     const id = options ? '' : hash(cred.user + ':' + q.id).slice(0, 32)
@@ -1600,7 +1601,7 @@ export default {
     if (box !== 'demo' && !/^gmail-[\w-]{22}$/.test(box)) return fail(401)
     if (unsupported) {
       if (bound === id && box !== 'demo') {
-        const mode = ['Find', 'ResolveRecipients'].find((name) => name.toLowerCase() === q.cmd?.toLowerCase())
+        const mode = q.cmd?.toLowerCase() === 'resolverecipients' ? 'ResolveRecipients' : undefined
         await env.MAIL.getByName(box).fetch('https://mailbox/_unsupported', {
           method: 'POST',
           body: JSON.stringify({ device: id, mode }),
