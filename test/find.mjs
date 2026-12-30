@@ -225,6 +225,10 @@ async function replayPages(query, inbox) {
     const u = new URL(url)
     assert.equal(req.method, 'GET')
     assert.equal(u.hostname, 'gmail.googleapis.com')
+    if (u.pathname.endsWith('/profile')) {
+      units++
+      return Response.json({ historyId: '101' })
+    }
     if (u.pathname.endsWith('/messages')) {
       assert.equal(u.searchParams.get('labelIds'), 'INBOX')
       units += 5
@@ -262,8 +266,8 @@ async function replayPages(query, inbox) {
       }
       assert.deepEqual({ units, tokens }, before)
     }
-    assert.equal(units, 6020)
-    console.log('PASS two Find replays, 300 unique results, terminal probes, 6020 estimated quota units')
+    assert.equal(units, 6021)
+    console.log('PASS two Find replays, 300 unique results, terminal probes, 6021 estimated quota units')
   } finally {
     globalThis.fetch = original
   }

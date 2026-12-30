@@ -17,7 +17,7 @@ import { searchScope, SearchPause } from './search-budget.ts'
 
 const F = page(25)
 const E2 = page(22)
-// Leave room for follow-up reads even on a cold cache (3,010 units).
+// Leave room for follow-up reads even on a cold cache (3,011 units).
 const limit = 150
 
 export class FindFailure extends Error {

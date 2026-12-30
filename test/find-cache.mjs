@@ -135,13 +135,13 @@ export async function exerciseCache() {
   try {
     grouping = 1
     const single = await scan('group')
-    assert.equal(single.usage.units, 2010)
+    assert.equal(single.usage.units, 2011)
     grouping = 4
     durable.clear()
     memory = new FindCache('10')
     const grouped = await scan('group')
     assert.deepEqual(grouped.pages, single.pages)
-    assert.deepEqual(grouped.usage, { units: 1010, baseline: 2010, threads: 25, reused: 0, fallbacks: 0 })
+    assert.deepEqual(grouped.usage, { units: 1011, baseline: 2010, threads: 25, reused: 0, fallbacks: 0 })
     const repeated = await scan('repeat')
     assert.equal(repeated.usage.units, 35)
     assert.equal(repeated.usage.reused, 100)
@@ -184,7 +184,7 @@ export async function exerciseCache() {
     memory = new FindCache('12')
     const afterSleep = await request('cold', 4)
     assert.equal(afterSleep.usage.reused, 0)
-    assert.equal(afterSleep.usage.units, 130)
+    assert.equal(afterSleep.usage.units, 132)
     await request('prime')
     for (const delta of [
       'expired',
@@ -204,13 +204,13 @@ export async function exerciseCache() {
       const r = await request(reason)
       assert.equal(r.props.length, 4)
       assert.equal(r.usage.fallbacks, reason === 'missing' ? 1 : 4)
-      assert.equal(r.usage.units, reason === 'missing' ? 70 : 130)
+      assert.equal(r.usage.units, reason === 'missing' ? 71 : 131)
     }
     memory = new FindCache(String(head))
     failure = 'quota'
     const before = cost
     await assert.rejects(request('failure'), /Gmail rate or quota limit/)
-    assert.equal(cost - before, 50)
+    assert.equal(cost - before, 51)
     failure = undefined
     size = 1
     memory = new FindCache()
@@ -228,7 +228,7 @@ export async function exerciseCache() {
       Date.now = () => now() + 301000
       const expired = await request('expired-preview')
       assert.equal(expired.usage.reused, 0)
-      assert.equal(expired.usage.units, 30)
+      assert.equal(expired.usage.units, 31)
     } finally {
       Date.now = now
     }

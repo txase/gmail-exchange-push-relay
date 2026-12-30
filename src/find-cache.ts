@@ -172,7 +172,9 @@ export class FindCache {
     const now = Date.now()
     for (const [id, row] of this.rows) if (row.until <= now) this.rows.delete(id)
     for (const [key, group] of this.groups) if (group.until <= now) this.groups.delete(key)
-    if (!this.cursor || batch.some((m) => this.rows.has(m.remote!))) await this.check(token, usage)
+    // A stored push cursor can predate this entire cache. Establish a live
+    // baseline before the first read, even after hibernation or expiry.
+    if (!this.rows.size || batch.some((m) => this.rows.has(m.remote!))) await this.check(token, usage)
 
     usage.baseline += 20 * batch.length
     const found = new Map<string, Preview>()
