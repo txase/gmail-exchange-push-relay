@@ -33,6 +33,7 @@ export const fileSizes = {
 export type Draft = { subject: string; body: string; file: keyof typeof fileSizes }
 export type Message = Draft & {
   findFolder?: string
+  findLabel?: string
   remote?: string
   label?: string
   starred?: boolean

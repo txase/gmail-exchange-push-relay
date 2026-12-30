@@ -376,6 +376,8 @@ export type MailSearch = {
   // Find issues a ServerId in a real folder for each returned result.
   // Only those positions can be fetched, and only in their issued folder.
   collections?: Record<number, string>
+  // New Find entries remember only IDs actually issued to this phone.
+  issued?: Record<number, string>
   more?: boolean
   attachments?: number[]
 }
@@ -463,7 +465,7 @@ export async function search(n: Tag, token: string, tree: Tree, email: string, c
 }
 export function searchMessage(entry: MailSearch, index: number): Message {
   return {
-    id: entry.folder + ':' + (index + 1),
+    id: entry.issued?.[index] ?? entry.folder + ':' + (index + 1),
     folder: entry.folder,
     created: index + 1,
     rev: index + 1,

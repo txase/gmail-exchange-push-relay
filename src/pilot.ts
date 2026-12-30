@@ -37,6 +37,7 @@ import {
   observeDrafts,
 } from './draft-status.ts'
 import { securityHeaders } from './access.ts'
+import { SearchBudget, budgetKey, searchScope, searchReport, type TrackFetch } from './search-budget.ts'
 import { findMail } from './find.ts'
 import type { FindCache, FindUsage } from './find-cache.ts'
 
@@ -62,6 +63,7 @@ export function resetViews(kv: SyncKvStorage) {
   for (const prefix of ['view:', 'search:']) for (const [key] of kv.list({ prefix })) kv.delete(key)
   for (const key of [
     'tree',
+    budgetKey,
     'folderIds',
     'lastFolders',
     'trialInboxReload',
@@ -121,6 +123,7 @@ function draftUploadIssue(opt: Options, col: Tag, ops: Tag[], replayOnly: boolea
 
 export class Pilot {
   private kv: SyncKvStorage
+  private budget: SearchBudget
   private tree: Tree
   private continuation?: string[]
   private opt: Options
@@ -129,6 +132,7 @@ export class Pilot {
   constructor(opt: Options) {
     this.opt = opt
     this.kv = opt.store.kv
+    this.budget = new SearchBudget(this.kv)
     const blob = this.kv.get<string>('tree')
     this.tree = blob ? unseal<Tree>(opt.vault, 'tree:' + opt.context, blob) : { key: '', folders: [] }
   }
@@ -564,6 +568,8 @@ export class Pilot {
           this.opt.draftFields,
           (folder, id) => this.findHit(folder, id),
           this.opt.previews.seed,
+          this.track,
+          this.opt.previews,
         )
       let result: Tag
       try {
@@ -650,20 +656,57 @@ export class Pilot {
     return response
   }
   private searches?: MailSearch[]
+  private recent() {
+    this.searches ??= [...this.kv.list<MailSearch>({ prefix: 'search:' })]
+      .map(([, v]) => v)
+      .filter((v) => v.when > Date.now() - searchLifetime)
+      .sort((a, b) => b.when - a.when)
+    return this.searches
+  }
   private searchItems(key: string) {
     if (!/^s[a-f0-9]{16}$/.test(key)) return []
-    this.searches ??= [...this.kv.list<MailSearch>({ prefix: 'search:' })].map(([, v]) => v)
-    const entry = this.searches.find((v) => v.folder === key)
-    if (!entry || entry.when <= Date.now() - searchLifetime) return []
-    return entry.ids.flatMap((_, i) =>
-      entry.collections && !entry.collections[i] ? [] : [searchMessage(entry, i)],
-    )
+    const entry = this.recent().find((v) => v.folder === key)
+    if (!entry) return []
+    return entry.ids.flatMap((_, i) => {
+      const folder = entry.collections?.[i]
+      if (entry.collections && (!folder || !this.find(folder))) return []
+      return [{ ...searchMessage(entry, i), findLabel: folder ? this.find(folder)?.label : undefined }]
+    })
   }
   // Only Fetch may resolve temporary IDs. Keep them out of sync state,
   // delivery acknowledgements and all Gmail mutation paths.
   private findHit(folder: string, id: string) {
-    if (!/^s[a-f0-9]{16}:[1-9]\d{0,2}$/.test(id) || !this.find(folder)) return
-    return this.searchItems(id.split(':')[0]).find((m) => m.id === id && m.findFolder === folder)
+    if (!/^(?:s[a-f0-9]{16}:[1-9]\d{0,2}|u[a-f0-9]{24}:1)$/.test(id)) return
+    const label = this.find(folder)?.label
+    if (!label) return
+    for (const entry of this.recent()) {
+      if (!entry.collections) continue
+      const i = entry.issued
+        ? entry.ids.findIndex((_, j) => entry.issued![j] === id)
+        : id.startsWith(entry.folder + ':')
+          ? Number(id.split(':')[1]) - 1
+          : -1
+      if (entry.ids[i] && entry.collections[i] === folder)
+        return { ...searchMessage(entry, i), findLabel: label }
+    }
+  }
+  private track: TrackFetch = (m, shape, run) => {
+    // Avoid scanning old result lists during ordinary folder fetches.
+    if (
+      m.label !== 'SEARCH' &&
+      !this.searches &&
+      (searchReport(this.kv)?.when ?? 0) <= Date.now() - searchLifetime
+    )
+      return run()
+    for (const entry of this.recent()) {
+      if (!entry.collections) continue
+      const i =
+        m.label === 'SEARCH' ? (m.folder === entry.folder ? m.created - 1 : -1) : entry.ids.indexOf(m.remote!)
+      if (i < 0 || !entry.collections[i]) continue
+      if (m.label !== 'SEARCH' && (entry.issued?.[i] !== m.id || entry.collections[i] !== m.folder)) continue
+      return this.budget.follow(entry, i, shape, m.label !== 'SEARCH', run)
+    }
+    return run()
   }
   private messages(n: Tag) {
     const s: State = { ...newState(), mailbox: this.opt.email }
@@ -733,6 +776,16 @@ export class Pilot {
     return new Response(null, { headers: securityHeaders })
   }
   async run(n: Tag | undefined, cmd: string, multi: boolean) {
+    try {
+      const result = await this.command(n, cmd, multi)
+      if (this.opt.active()) this.budget.finish()
+      return result
+    } catch (e) {
+      const pause = this.opt.active() && this.budget.finish(e)
+      throw pause || e
+    }
+  }
+  private async command(n: Tag | undefined, cmd: string, multi: boolean) {
     this.current()
     if (this.opt.mode.drafts && this.opt.writable && (cmd === 'Sync' || cmd === 'FolderSync')) {
       const version = this.opt.protocol
@@ -784,13 +837,26 @@ export class Pilot {
       return reply(G(cmd, ...parts))
     }
     if (cmd === 'Find') {
-      const { result, note, usage } = await findMail(
-        n!,
-        this.opt.token,
-        this.tree,
-        this.kv,
-        () => this.current(),
-        this.opt.previews,
+      const views = new Map<string, View>()
+      const { result, note, usage } = await searchScope.run(this.budget, () =>
+        findMail(
+          n!,
+          this.opt.token,
+          this.tree,
+          this.kv,
+          () => this.current(),
+          this.opt.previews,
+          (folder, remote) => {
+            const label = this.find(folder)?.label
+            if (!label || label === 'DRAFT') return
+            if (!views.has(folder)) views.set(folder, this.load(folder))
+            const v = views.get(folder)!
+            const m = v.state.messages.find(
+              (m) => m.folder === folder && m.remote === remote && m.label === label,
+            )
+            return m && delivered(v, m.id)
+          },
+        ),
       )
       this.current()
       this.opt.log('Find', note, usage)
@@ -818,6 +884,8 @@ export class Pilot {
         this.opt.token,
         this.opt.draftFields,
         this.opt.previews.seed,
+        this.track,
+        this.opt.previews,
       )
       if (completed) this.kv.put('lastFetch', Date.now())
       this.opt.log(cmd, completed + ' of ' + total + ' returned')

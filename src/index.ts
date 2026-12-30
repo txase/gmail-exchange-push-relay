@@ -34,6 +34,7 @@ import {
 import { Pilot, isCompose, invalidate, resetViews, pendingView, knownReads } from './pilot.ts'
 import { FindCache, type FindUsage } from './find-cache.ts'
 import { FindFailure } from './find.ts'
+import { searchReport, SearchPause } from './search-budget.ts'
 import {
   affected,
   folderKey,
@@ -50,7 +51,16 @@ import { Access, originFor, securityHeaders } from './access.ts'
 import { hash, match, parseDevice } from './credentials.ts'
 export { Access }
 import { site } from './site.ts'
-import { notification, seal, unseal, exchange, watch, type Grant, type Token } from './google.ts'
+import {
+  notification,
+  seal,
+  unseal,
+  exchange,
+  watch,
+  GmailHttpError,
+  type Grant,
+  type Token,
+} from './google.ts'
 import {
   applyReadChanges,
   unreadInbox,
@@ -366,6 +376,7 @@ export class Mailbox extends DurableObject<Env> {
     return json({
       ...this.health(),
       delivery: trial ? deliveryReport(this.kv) : undefined,
+      search: trial ? searchReport(this.kv) : undefined,
       paging: trial ? progress(inbox?.state) : this.kv.get('pagingSummary'),
       backup: this.kv.get('unreadReceipt'),
       pilot: trial
@@ -511,9 +522,9 @@ export class Mailbox extends DurableObject<Env> {
       if (dirty) this.wake(s)
       await this.ctx.storage.setAlarm(Date.now() + (h.expires > Date.now() ? 1800000 : 900000))
       return json(h)
-    } catch {
+    } catch (e) {
       if (this.current()?.encrypted === connection.encrypted) {
-        this.accessToken = undefined
+        if (e instanceof GmailHttpError && e.status === 401) this.accessToken = undefined
         this.kv.put('health', { ...this.health(), failed: true })
         this.log('Gmail', 'Inbox check failed · retry scheduled')
         await this.ctx.storage.setAlarm(Date.now() + 900000)
@@ -1231,12 +1242,18 @@ export class Mailbox extends DurableObject<Env> {
         this.log(cmd, 'Reply sent', id)
         return result
       } catch (e) {
+        const seconds = e instanceof SearchPause ? e.seconds : 60
         if (this.current()?.encrypted === connection.encrypted) {
-          const searchFailure = cmd === 'Find' && e instanceof FindFailure
-          if (!searchFailure) this.accessToken = undefined
-          this.log(cmd, (searchFailure ? e.message : 'Unable to load mail') + ' · retry in 60s', id)
+          if (e instanceof GmailHttpError && e.status === 401) this.accessToken = undefined
+          const note =
+            (cmd === 'Find' && e instanceof FindFailure) || e instanceof SearchPause
+              ? e.message
+              : e instanceof GmailHttpError
+                ? 'Gmail HTTP ' + e.status
+                : 'Unable to load mail'
+          this.log(cmd, note + ' · retry in ' + seconds + 's', id)
         }
-        return new Response(null, { status: 503, headers: { ...base, 'Retry-After': '60' } })
+        return new Response(null, { status: 503, headers: { ...base, 'Retry-After': String(seconds) } })
       }
     }
     if (isCompose(cmd) || cmd === 'Search' || cmd === 'Find') {

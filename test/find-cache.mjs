@@ -16,7 +16,7 @@ const query = (key, start) =>
       F(
         'MailBoxSearchCriterion',
         F('Query', A('Class', 'Email'), A('CollectionId', '2'), F('FreeText', 'privatequery')),
-        F('Options', F('Range', start + '-' + (start + 24))),
+        F('Options', F('Range', start + '-' + (start + 3))),
       ),
     ),
   )
@@ -82,7 +82,7 @@ export async function exerciseCache() {
     const [type, id] = path.split('/')
     if (q.get('format') === 'full') return Response.json({ ...metadata(id), historyId: String(head) })
     assert.equal(q.get('format'), 'metadata')
-    assert.deepEqual(q.getAll('metadataHeaders'), ['Subject', 'From', 'To', 'Cc', 'Date'])
+    assert.deepEqual(q.getAll('metadataHeaders'), ['Subject', 'From', 'To', 'Cc', 'Date', 'Reply-To'])
     if (type === 'threads') {
       cost += 40
       assert(!q.get('fields').includes('body'))

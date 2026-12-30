@@ -21,6 +21,8 @@ import {
 import { hash } from './credentials.ts'
 import { all, sub, get, page, wire, wbxml, multipart, type Tag, type Source } from './codec.ts'
 import { base64 } from './mime.ts'
+import type { FindCache } from './find-cache.ts'
+import { searchScope, type TrackFetch } from './search-budget.ts'
 
 // An ActiveSync 16 draft acknowledgement carries the same opaque root
 // as subsequent fetches. Gmail's draft ID survives message replacements.
@@ -169,7 +171,8 @@ export class StaleMessage extends Error {}
 const previewFields = 'id,labelIds,internalDate,snippet,payload(headers)'
 function metadata(fields: string) {
   const params = new URLSearchParams({ format: 'metadata', fields })
-  for (const name of ['Subject', 'From', 'To', 'Cc', 'Date']) params.append('metadataHeaders', name)
+  for (const name of ['Subject', 'From', 'To', 'Cc', 'Date', 'Reply-To'])
+    params.append('metadataHeaders', name)
   return '?' + params
 }
 const previewParams = metadata(previewFields)
@@ -183,6 +186,7 @@ function summary(mail: Mail) {
     from: header(parts, 'from'),
     to: header(parts, 'to'),
     cc: header(parts, 'cc'),
+    replyTo: header(parts, 'reply-to'),
     subject: header(parts, 'subject') || '(No subject)',
     date: Number.isFinite(date.getTime()) ? date.toISOString() : undefined,
     snippet: Array.from(clean(mail.snippet)).slice(0, 255).join(''),
@@ -228,13 +232,105 @@ export function viewRead(m: Message, read: boolean) {
   }
   return read || !!m.sentAsRead
 }
+// A raw Gmail response has no parsed attachment IDs. Recognize simple
+// inline text and the common text + HTML alternative. Any extra part,
+// unusual delimiter, filename or disposition needs Gmail's MIME tree.
+const inlineType = /^text\/(?:plain|html)(?:\s*;\s*charset\s*=\s*"?[\w.-]+"?)?$/i
+function inlineAlternative(data: Buffer, start: number, type: string) {
+  const match = /^multipart\/alternative;\s*boundary=(?:"([\w.+_=-]{1,70})"|([\w.+_-]{1,70}))$/i.exec(type)
+  if (!match || data.length > 512 * 1024) return false
+  const marker = Buffer.from('--' + (match[1] || match[2]))
+  let pos = start
+  for (const name of ['plain', 'html']) {
+    if (!data.subarray(pos, pos + marker.length).equals(marker)) return false
+    pos += marker.length
+    if (data.toString('latin1', pos, pos + 2) !== '\r\n') return false
+    pos += 2
+    const end = data.indexOf('\r\n\r\n', pos)
+    if (end < 0 || end - pos > 2048) return false
+    const headers = data.toString('latin1', pos, end).split('\r\n')
+    const types = headers.filter((h) => /^content-type:/i.test(h))
+    if (types.length !== 1 || headers.some((h) => !/^content-(type|transfer-encoding):[\t -~]*$/i.test(h)))
+      return false
+    const value = types[0].slice(13).trim().toLowerCase()
+    if (!inlineType.test(value) || !value.startsWith('text/' + name)) return false
+    pos = data.indexOf(marker, end + 4)
+    if (pos < 2 || data.toString('latin1', pos - 2, pos) !== '\r\n') return false
+  }
+  const tail = data.subarray(pos + marker.length)
+  return tail.length <= 4 && /^--(?:\r\n)?$/.test(tail.toString('latin1'))
+}
+
+// Use Gmail's decoded metadata when available. With no cached headers,
+// ambiguous, encoded or repeated fields need the structured response.
+function simplePayload(data: Buffer, cached?: Preview): Part | undefined {
+  const prefix = data.subarray(0, 32768)
+  const end = prefix.indexOf('\r\n\r\n')
+  if (end < 0) return
+  const lines = prefix
+    .toString('latin1', 0, end)
+    .replace(/\r\n[ \t]+/g, ' ')
+    .split('\r\n')
+  const values = new Map<string, string>()
+  for (const line of lines) {
+    const i = line.indexOf(':')
+    if (i <= 0 || !/^[!-9;-~]+$/.test(line.slice(0, i))) return
+    const name = line.slice(0, i).toLowerCase()
+    if (!['content-type', 'content-disposition', 'from', 'to', 'cc', 'subject', 'reply-to'].includes(name))
+      continue
+    if (values.has(name)) return
+    const value = line.slice(i + 1).trim()
+    if (/[\x00-\x08\x0a-\x1f\x7f-\xff]/.test(value) || value.includes('=?')) {
+      if (!cached || name.startsWith('content-')) return
+    }
+    values.set(name, value)
+  }
+  const type = values.get('content-type') ?? 'text/plain'
+  if (
+    values.has('content-disposition') ||
+    (!inlineType.test(type) && !inlineAlternative(data, end + 4, type))
+  )
+    return
+  if (cached) {
+    for (const key of ['from', 'to', 'cc', 'subject'] as const) values.set(key, cached[key])
+    values.set('reply-to', cached.replyTo)
+  }
+  if (!values.get('from')) return
+  return { headers: [...values].map(([name, value]) => ({ name, value })) }
+}
+
+function metadataMail(id: string, p: Preview): Mail {
+  return {
+    id,
+    labelIds: p.labels,
+    internalDate: String(Date.parse(p.date!)),
+    sizeEstimate: 0,
+    payload: {
+      headers: [
+        { name: 'From', value: p.from },
+        { name: 'To', value: p.to },
+        { name: 'Cc', value: p.cc },
+        { name: 'Subject', value: p.subject },
+        { name: 'Reply-To', value: p.replyTo },
+      ],
+    },
+  }
+}
+
 export class Reader {
   private remaining = limit
   private cache = new Map<string, Mail>()
   private getToken: () => Promise<string>
   private draftFields: boolean
   private savePreview?: SavePreview
-  constructor(token: () => Promise<string>, draftFields = false, savePreview?: SavePreview) {
+  private previews?: FindCache
+  constructor(
+    token: () => Promise<string>,
+    draftFields = false,
+    savePreview?: SavePreview,
+    previews?: FindCache,
+  ) {
+    this.previews = previews
     this.savePreview = savePreview
     this.draftFields = draftFields
     this.getToken = token
@@ -242,7 +338,10 @@ export class Reader {
   async full(m: Message) {
     const path = endpoint(m),
       saved = this.cache.get(path)
-    if (saved) return saved
+    if (saved) {
+      if (!inView(m.findLabel ?? m.label ?? 'INBOX', saved.labelIds ?? [])) throw new StaleMessage()
+      return saved
+    }
     if (this.cache.size >= 4) throw new TooLarge()
     const token = await this.getToken()
     let mail: Mail
@@ -253,15 +352,88 @@ export class Reader {
       if (!(e instanceof TooLarge)) throw e
       mail = await gmail<Mail>(token, path + '?format=metadata')
     }
-    if (mail.id !== m.remote || !inView(m.label ?? 'INBOX', mail.labelIds ?? [])) throw new StaleMessage()
+    if (mail.id !== m.remote || !inView(m.findLabel ?? m.label ?? 'INBOX', mail.labelIds ?? []))
+      throw new StaleMessage()
     if (this.savePreview && m.label !== 'SEARCH' && m.label !== 'DRAFT')
       this.savePreview(mail.id, summary(mail), mail.historyId)
     this.cache.set(path, mail)
     return mail
   }
-  async content(m: Message, opt: Pref, email: string, isAdd = false) {
-    const mail = await this.full(m),
-      p = mail.payload
+  private async headers(m: Message) {
+    const token = await this.getToken()
+    const cached = await this.previews?.checked(token, m.remote!)
+    if (cached?.date && m.label !== 'DRAFT') {
+      if (!inView(m.findLabel ?? m.label ?? 'INBOX', cached.labels)) throw new StaleMessage()
+      searchScope.getStore()?.hit()
+      return metadataMail(m.remote!, cached)
+    }
+    const mail = await gmail<Mail>(
+      token,
+      endpoint(m) + '?format=metadata&fields=id,labelIds,internalDate,payload(headers)',
+    )
+    if (mail.id !== m.remote || !inView(m.findLabel ?? m.label ?? 'INBOX', mail.labelIds ?? []))
+      throw new StaleMessage()
+    const p = summary(mail)
+    if (!p.date) throw new StaleMessage()
+    mail.internalDate = String(Date.parse(p.date))
+    return mail
+  }
+  private async mime(m: Message, skipTree = false) {
+    const raw = await gmail<Partial<Mail> & { raw?: string }>(
+      await this.getToken(),
+      endpoint(m) + '?format=raw&fields=id,labelIds,internalDate,sizeEstimate,raw',
+      undefined,
+      Math.ceil((limit * 4) / 3) + 8192,
+    )
+    if (raw.id !== undefined && raw.id !== m.remote) throw new StaleMessage()
+    if (raw.labelIds && !inView(m.findLabel ?? m.label ?? 'INBOX', raw.labelIds)) throw new StaleMessage()
+    const data = typeof raw.raw === 'string' ? Buffer.from(raw.raw, 'base64url') : undefined
+    if (!data || !data.length || data.length > limit || data.includes(0)) return {}
+    if (
+      raw.id &&
+      raw.labelIds &&
+      raw.internalDate &&
+      Number.isFinite(new Date(Number(raw.internalDate)).getTime()) &&
+      m.label !== 'DRAFT' &&
+      (raw.sizeEstimate ?? data.length) <= limit
+    ) {
+      const cached = this.previews?.headers(raw.id)
+      const payload =
+        skipTree && cached?.date ? metadataMail(raw.id, cached).payload : simplePayload(data, cached)
+      if (payload)
+        return {
+          data,
+          mail: {
+            id: raw.id,
+            labelIds: raw.labelIds,
+            internalDate: raw.internalDate,
+            sizeEstimate: data.length,
+            payload,
+          },
+        }
+    }
+    return { data }
+  }
+  async content(m: Message, opt: Pref, email: string, isAdd = false, schema?: Tag) {
+    const includes = (page: number, name: string) =>
+      !schema || schema.children.some((c) => c.page === page && c.name === name)
+    const needsBody = includes(17, 'Body')
+    const headersOnly = !needsBody && !includes(17, 'Attachments')
+    let mail: Mail | undefined, data: Buffer | undefined
+    // Search opens can skip format=full. Sync additions keep the original
+    // size check, draft handling and Sent read-state behavior.
+    const rawFirst = needsBody && opt.type === 4 && !isAdd && m.label !== 'DRAFT' && !!searchScope.getStore()
+    if (rawFirst) {
+      try {
+        const mime = await this.mime(m, !includes(17, 'Attachments'))
+        mail = mime.mail
+        data = mime.data
+      } catch (e) {
+        if (!(e instanceof TooLarge)) throw e
+      }
+    }
+    mail ??= headersOnly ? await this.headers(m) : await this.full(m)
+    const p = mail.payload
     const { files, text } = extract(p)
     const subject = header(p, 'subject') || '(No subject)'
     // full() verified the Gmail message ID. Require the labels together
@@ -297,18 +469,12 @@ export class Reader {
       ),
     )
     let body: Tag | undefined
-    if (opt.type === 4 && mail.sizeEstimate <= limit) {
+    if (needsBody && opt.type === 4 && mail.sizeEstimate <= limit) {
       try {
-        const { raw } = await gmail<{ raw: string }>(
-          await this.getToken(),
-          endpoint(m) + '?format=raw&fields=raw',
-          undefined,
-          Math.ceil((limit * 4) / 3) + 1024,
-        )
-        const data = Buffer.from(raw, 'base64url')
-        const count = Math.min(data.length, opt.limit, this.remaining)
-        // WBXML STR_I cannot carry embedded NUL or arbitrary binary.
-        if (data.length <= limit && !data.includes(0)) {
+        if (!rawFirst) data = (await this.mime(m)).data
+        if (data) {
+          const count = Math.min(data.length, opt.limit, this.remaining)
+
           const n = count < data.length && opt.allOrNone ? 0 : count
           this.remaining -= n
           body = B(
@@ -323,7 +489,7 @@ export class Reader {
         if (!(e instanceof TooLarge)) throw e
       }
     }
-    if (!body) {
+    if (needsBody && !body) {
       const fallback =
         opt.type === 4 ? '\n\nFull MIME is unavailable for this message. Open Gmail for the original.' : ''
       body = bodyData(
@@ -349,14 +515,14 @@ export class Reader {
       E('Importance', 1),
       E('Read', !m.sentAsRead && mail.labelIds?.includes('UNREAD') ? 0 : 1),
       ...(parts.length ? [B('Attachments', ...parts)] : []),
-      body,
+      ...(body ? [body] : []),
       E('MessageClass', 'IPM.Note'),
       E('InternetCPID', 65001),
       flagTag(m.label ? mail.labelIds?.includes('STARRED') : false),
       ...(this.draftFields && m.label === 'DRAFT' ? [email2('IsDraft', 1), ...draftRoot(m, email)] : []),
       E('ContentClass', 'urn:content-classes:message'),
       B('NativeBodyType', 1),
-    ]
+    ].filter((prop) => includes(prop.page, prop.name))
   }
   async file(m: Message, index: number, ref: string, opt: Tag | undefined, bins?: Source[]) {
     const result = (status: number, props?: Tag) =>
@@ -509,6 +675,8 @@ export async function gmailSync(
   draftFields = false,
   findHit?: (folder: string, id: string) => Message | undefined,
   savePreview?: SavePreview,
+  track?: TrackFetch,
+  previews?: FindCache,
 ) {
   const work: { m: Message; opt: Pref; node: Tag; isAdd: boolean }[] = []
   const root = sync(
@@ -534,10 +702,11 @@ export async function gmailSync(
     }
   }
   if (work.length > 4) return A('Sync', A('Status', 13))
-  const reader = new Reader(token, draftFields, savePreview)
+  const reader = new Reader(token, draftFields, savePreview, previews)
   for (const job of work) {
     try {
-      job.node.children = await reader.content(job.m, job.opt, s.mailbox!, job.isAdd)
+      const render = () => reader.content(job.m, job.opt, s.mailbox!, job.isAdd)
+      job.node.children = track && !job.isAdd ? await track(job.m, { pref: job.opt }, render) : await render()
     } catch (e) {
       if (e instanceof GmailNotFound) throw new StaleMessage()
       throw e
@@ -552,10 +721,12 @@ export async function gmailItems(
   token: () => Promise<string>,
   draftFields = false,
   savePreview?: SavePreview,
+  track?: TrackFetch,
+  previews?: FindCache,
 ) {
   const bins: Source[] | undefined = multi ? [] : undefined
   const items: Tag[] = []
-  const reader = new Reader(token, draftFields, savePreview)
+  const reader = new Reader(token, draftFields, savePreview, previews)
   for (const op of all(n, 'Fetch').slice(0, 12)) {
     const ref = get(op, 'FileReference'),
       opt = sub(op, 'Options'),
@@ -566,9 +737,12 @@ export async function gmailItems(
           m =
             f &&
             s.messages.find((x) => (x.label ? x.folder : undefined) === f[1] && x.created === Number(f[2]))
+        const render = () => reader.file(m!, Number(f![3]), ref, opt, bins)
         items.push(
           m
-            ? await reader.file(m, Number(f![3]), ref, opt, bins)
+            ? track
+              ? await track(m, { file: true }, render)
+              : await render()
             : I('Fetch', I('Status', 6), B('FileReference', ref)),
         )
       } else {
@@ -579,7 +753,20 @@ export async function gmailItems(
               ? x.id === long && x.label === 'SEARCH' && (!folder || !x.findFolder || folder === x.findFolder)
               : x.id === id && (x.findFolder ?? x.folder) === folder,
           )
-        const props = m ? I('Properties', ...(await reader.content(m, prefs(opt), s.mailbox!))) : undefined
+        const schema = sub(opt, 'Schema')
+        const pref = prefs(opt)
+        const render = () => reader.content(m!, pref, s.mailbox!, false, schema)
+        const shape = {
+          pref,
+          schema: !!schema,
+          headers:
+            !!schema &&
+            !schema.children.some((c) => c.page === 17 && ['Body', 'Attachments'].includes(c.name)),
+          limited: all(opt, 'BodyPreference').some((p) => !!sub(p, 'TruncationSize')),
+        }
+        const props = m
+          ? I('Properties', ...(track ? await track(m, shape, render) : await render()))
+          : undefined
         items.push(
           I(
             'Fetch',

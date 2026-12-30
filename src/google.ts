@@ -1,3 +1,4 @@
+import { searchScope } from './search-budget.ts'
 import { randomBytes, createHash, createCipheriv, createDecipheriv } from 'node:crypto'
 import { Buffer } from 'node:buffer'
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose'
@@ -181,6 +182,8 @@ export async function gmail<T>(
   max = 1024 * 1024,
   method?: 'PUT',
 ): Promise<T> {
+  const meter = searchScope.getStore()
+  if (!body && !method) meter?.charge(resource)
   const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/' + resource, {
     redirect: 'manual',
     signal: AbortSignal.timeout(15000),
@@ -189,20 +192,18 @@ export async function gmail<T>(
     body: body ? JSON.stringify(body) : undefined,
   })
   if (r.status >= 300 && r.status < 400) throw new ConnectionFailure('redirect')
+  if (!r.ok && r.status !== 403) meter?.failure(r.status, undefined, r.headers.get('Retry-After'))
   if (r.status === 429 || r.status >= 500) throw new ConnectionFailure('busy', r.status)
   if (r.status === 404) throw new GmailNotFound()
   if (r.status === 403) {
-    // Retain only a quota flag. Google's error message can contain the query.
+    // Never retain Google's error payload, which can include private search terms.
     const body = await r.json<{ error?: { errors?: { reason?: string }[] } }>().catch(() => null)
     const errors = body?.error?.errors
-    const quota =
-      Array.isArray(errors) &&
-      errors.some((e) =>
-        ['userRateLimitExceeded', 'rateLimitExceeded', 'dailyLimitExceeded', 'quotaExceeded'].includes(
-          e?.reason ?? '',
-        ),
-      )
-    throw new GmailHttpError(r.status, quota)
+    const reason = ['userRateLimitExceeded', 'rateLimitExceeded', 'dailyLimitExceeded', 'quotaExceeded'].find(
+      (name) => Array.isArray(errors) && errors.some((e) => e?.reason === name),
+    )
+    meter?.failure(r.status, reason, r.headers.get('Retry-After'))
+    throw new GmailHttpError(r.status, !!reason)
   }
   if (!r.ok) throw new GmailHttpError(r.status)
   if (!r.body) throw Error('Gmail response missing')

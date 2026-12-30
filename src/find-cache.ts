@@ -67,6 +67,24 @@ function canFallback(e: unknown) {
   )
 }
 
+// Finish in-flight reads before the serialized mailbox command ends.
+// A failed page must not keep issuing Gmail requests behind a retry.
+async function pooled<T>(items: T[], read: (item: T) => Promise<void>) {
+  let next = 0
+  let failure: unknown
+  async function worker() {
+    while (next < items.length && !failure) {
+      try {
+        await read(items[next++])
+      } catch (e) {
+        failure ??= e
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(4, items.length) }, worker))
+  if (failure) throw failure
+}
+
 // One instance per mailbox, used inside its serialized ActiveSync queue.
 // No timers, background jobs or stored previews. Losing the instance on
 // hibernation only costs cache hits. The durable page IDs still work.
@@ -138,6 +156,17 @@ export class FindCache {
     this.cursor = cursorId(head) ? head : undefined
   }
 
+  // Gmail message headers are immutable for a message ID. Any consumer
+  // using cached labels must additionally validate history with check().
+  headers(id: string) {
+    const row = this.rows.get(id)
+    if (row && row.until > Date.now()) return row.value
+  }
+  async checked(token: string, id: string) {
+    if (!this.headers(id)) return
+    await this.check(token, usageForLists(0))
+    return this.headers(id)
+  }
   async page(token: string, batch: Message[], requested: string[], folder: string, usage: FindUsage) {
     if (!batch.length) return []
     const now = Date.now()
@@ -166,39 +195,35 @@ export class FindCache {
     }
     const attempted = new Set<string>()
     const fresh = new Map<string, Preview>()
-    await Promise.all(
-      [...pending].map(async ([thread, matches]) => {
-        if (matches.size < 3) return
-        usage.threads++
-        usage.units += 40
-        // Only attempt each group once per search, including oversized
-        // or incomplete threads. Missing hits use the normal single read.
-        for (const [id, t] of threads!)
-          if (t === thread) {
-            threads!.delete(id)
-            if (!this.rows.has(id)) matches.add(id)
-          }
-        for (const id of matches) attempted.add(id)
-        try {
-          for (const [id, p] of await threadPreviews(token, thread, matches)) fresh.set(id, p)
-        } catch (e) {
-          if (!canFallback(e)) throw e
+    await pooled([...pending], async ([thread, matches]) => {
+      if (matches.size < 3) return
+      usage.threads++
+      usage.units += 40
+      // Only attempt each group once per search, including oversized
+      // or incomplete threads. Missing hits use the normal single read.
+      for (const [id, t] of threads!)
+        if (t === thread) {
+          threads!.delete(id)
+          if (!this.rows.has(id)) matches.add(id)
         }
-      }),
-    )
-    await Promise.all(
-      batch.map(async (m) => {
-        const id = m.remote!
-        if (found.has(id) || fresh.has(id)) return
-        if (attempted.has(id)) usage.fallbacks++
-        usage.units += 20
-        try {
-          fresh.set(id, await preview(token, m))
-        } catch (e) {
-          if (!(e instanceof GmailNotFound)) throw e
-        }
-      }),
-    )
+      for (const id of matches) attempted.add(id)
+      try {
+        for (const [id, p] of await threadPreviews(token, thread, matches)) fresh.set(id, p)
+      } catch (e) {
+        if (!canFallback(e)) throw e
+      }
+    })
+    await pooled(batch, async (m) => {
+      const id = m.remote!
+      if (found.has(id) || fresh.has(id)) return
+      if (attempted.has(id)) usage.fallbacks++
+      usage.units += 20
+      try {
+        fresh.set(id, await preview(token, m))
+      } catch (e) {
+        if (!(e instanceof GmailNotFound)) throw e
+      }
+    })
     for (const [id, p] of fresh) this.put(id, p)
     return batch.map((m) => found.get(m.remote!) ?? fresh.get(m.remote!))
   }

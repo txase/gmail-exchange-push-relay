@@ -1,6 +1,7 @@
+import { exerciseBudget } from './search-budget.mjs'
 import assert from 'node:assert/strict'
 import { page, encode, get, sub, all } from '../src/codec.ts'
-import { A, B, I } from '../src/mail.ts'
+import { A, B, E, I } from '../src/mail.ts'
 import { findMail, findTerms } from '../src/find.ts'
 import { FindCache } from '../src/find-cache.ts'
 import { exerciseCache } from './find-cache.mjs'
@@ -8,7 +9,18 @@ import { exerciseCache } from './find-cache.mjs'
 const F = page(25)
 const searchId = '7dc6ffa0-2aa5-43f6-b441-bdda13785428'
 
-export async function exerciseFind({ request, b, inbox, archive, sync, keys, stats, activity }) {
+export async function exerciseFind({
+  request,
+  b,
+  inbox,
+  archive,
+  sync,
+  keys,
+  stats,
+  activity,
+  recent,
+  report,
+}) {
   // MS-ASWBXML 2.1.2.1.26 has two reserved tokens before Response.
   for (const [tag, token] of Object.entries({
     Find: 5,
@@ -70,6 +82,7 @@ export async function exerciseFind({ request, b, inbox, archive, sync, keys, sta
   await b.request(query(), 403)
   const before = (await stats()).changes
   const originalKey = keys[inbox]
+  let previous
   for (const [text, protocol] of [
     ['lighthouse', { header: '16.0' }],
     ['subject: lighthouse', { compact: 160, code: 23 }],
@@ -82,14 +95,17 @@ export async function exerciseFind({ request, b, inbox, archive, sync, keys, sta
     const { find } = await activity()
     assert.equal(find.baseline, 30)
     assert.equal(find.reused, text === 'lighthouse' ? 0 : 1)
-    // The mock profile is ahead of the prior push. Include history.list
-    // along with two lists and the profile check on the second query.
-    assert.equal(find.units, find.reused ? 13 : 30)
+    // Fetch checked history for the headers, so only the profile check
+    // and the two lists remain on the repeat search.
+    assert.equal(find.units, find.reused ? 11 : 30)
     const hit = sub(response, 'Result')
     assert.equal(get(hit, 'CollectionId'), inbox)
     assert.equal(get(hit, 'Class'), 'Email')
     assert.equal(sub(hit, 'ServerId').page, 0)
     const id = get(hit, 'ServerId')
+    assert.match(id, /^u[0-9a-f]{24}:1$/)
+    if (previous) assert.equal(id, previous)
+    previous = id
     const props = sub(hit, 'Properties')
     assert.equal(get(props, 'Subject'), 'lighthouse')
     assert.equal(get(props, 'DateReceived'), '2019-01-13T23:00:00.000Z')
@@ -108,6 +124,24 @@ export async function exerciseFind({ request, b, inbox, archive, sync, keys, sta
     const file = await request(I('ItemOperations', I('Fetch', B('FileReference', ref))))
     assert.equal(get(sub(sub(sub(file, 'Response'), 'Fetch'), 'Properties'), 'Data'), 'cGRm')
 
+    const selection = I('Options', I('Schema', E('Subject'), E('Read')))
+    const selective = await request(
+      I('ItemOperations', I('Fetch', A('CollectionId', inbox), A('ServerId', id), selection)),
+    )
+    const headers = sub(sub(sub(selective, 'Response'), 'Fetch'), 'Properties')
+    assert.deepEqual(
+      headers.children.map((c) => c.name),
+      ['Subject', 'Read'],
+    )
+    assert.equal(get(headers, 'Subject'), 'lighthouse')
+    const usage = await report()
+    assert.equal(usage.headers, 1)
+    assert.equal(usage.hits, 1)
+    assert.equal(usage.fetched, 2)
+    assert.equal(usage.files, 1)
+    assert.equal(usage.full, 2)
+    assert.equal(usage.repeat, 1)
+    assert.doesNotMatch(JSON.stringify(usage), /lighthouse|ancient|private|gmail\.com/i)
     const reply = await sync(inbox, [A('Fetch', A('ServerId', id))])
     assert.equal(get(sub(sub(sub(reply, 'Responses'), 'Fetch'), 'ApplicationData'), 'Subject'), 'lighthouse')
     assert(!sub(reply, 'Commands'))
@@ -126,8 +160,10 @@ export async function exerciseFind({ request, b, inbox, archive, sync, keys, sta
   const next = await run(query('vanished', inbox, '1-3'))
   assert.equal(get(sub(sub(next, 'Result'), 'Properties'), 'Subject'), 'invoice recent')
   assert.equal(get(next, 'Range'), '1-1')
+  assert.equal(get(sub(next, 'Result'), 'ServerId'), recent)
+  assert.equal((await report()).synced, 1)
   assert.equal(get(await run(query('wholebox', '', '4-7')), 'Status'), '4')
-  const first = await run(query('wholebox', ''))
+  const first = await run(query('wholebox', '', '0-3'))
   assert.equal(get(first, 'Range'), '0-3')
   assert.equal(all(first, 'Result').length, 4)
   assert.equal(get(sub(first, 'Result'), 'CollectionId'), inbox)
@@ -144,15 +180,19 @@ export async function exerciseFind({ request, b, inbox, archive, sync, keys, sta
     assert.equal(get(await request(req), 'Status'), '2')
   assert.deepEqual((await stats()).changes, before)
   await request(query('overquota'), 503)
-  assert.equal((await activity()).note, 'List matches · Gmail rate or quota limit · retry in 60s')
+  assert.match((await activity()).note, /Search paused to protect Gmail quota · retry in \d+s/)
+  assert.equal((await report()).reason, 'HTTP 403 userRateLimitExceeded')
+  await request(query('blocked'), 503)
+  assert.equal((await report()).blocked, 1)
   await replayPages(query, inbox)
   await exerciseCache()
+  await exerciseBudget()
   console.log(
     'PASS Find via named and compact URLs, old Inbox previews, paging, both fetch paths, attachment, isolation and no writes',
   )
 }
 
-// Replay two eager 100-hit searches. Count by Gmail format, independent of
+// Replay two eager 150-hit searches. Count by Gmail format, independent of
 // the field mask, and ensure the terminal probe makes no further API calls.
 async function replayPages(query, inbox) {
   const original = globalThis.fetch
@@ -178,7 +218,7 @@ async function replayPages(query, inbox) {
     assert.equal(get(response.result, 'Status'), '1')
     const page = sub(response.result, 'Response')
     assert.equal(get(page, 'Status'), '1')
-    assert.equal(get(page, 'Total'), '100')
+    assert.equal(get(page, 'Total'), '150')
     return page
   }
   globalThis.fetch = async (url, req) => {
@@ -190,7 +230,7 @@ async function replayPages(query, inbox) {
       units += 5
       if (u.searchParams.get('q').includes('has:attachment')) return Response.json({ resultSizeEstimate: 0 })
       return Response.json({
-        messages: Array.from({ length: 100 }, (_, i) => ({
+        messages: Array.from({ length: Math.min(175, Number(u.searchParams.get('maxResults'))) }, (_, i) => ({
           id: (u.searchParams.get('q').includes('sailing') ? 'a' : 'b') + i,
         })),
         nextPageToken: 'more',
@@ -208,22 +248,22 @@ async function replayPages(query, inbox) {
   try {
     for (const text of ['sailing', 'hiking']) {
       const seen = new Set()
-      for (let i = 0; i < 100; i += 4) {
+      for (let i = 0; i < 150; i += 12) {
         const page = await run(text, i + '-' + (i + 24))
-        assert.equal(get(page, 'Range'), i + '-' + (i + 3))
+        assert.equal(get(page, 'Range'), i + '-' + Math.min(149, i + 11))
         for (const hit of all(page, 'Result')) seen.add(get(hit, 'ServerId'))
       }
-      assert.equal(seen.size, 100)
+      assert.equal(seen.size, 150)
       const before = { units, tokens }
-      for (const range of ['100-124', '100-99', '104-128']) {
+      for (const range of ['150-174', '150-149', '154-178']) {
         const page = await run(text, range)
         assert(!sub(page, 'Range'))
         assert(!sub(page, 'Result'))
       }
       assert.deepEqual({ units, tokens }, before)
     }
-    assert.equal(units, 4020)
-    console.log('PASS two Find replays, 200 unique results, terminal probes, 4020 estimated quota units')
+    assert.equal(units, 6020)
+    console.log('PASS two Find replays, 300 unique results, terminal probes, 6020 estimated quota units')
   } finally {
     globalThis.fetch = original
   }

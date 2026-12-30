@@ -259,7 +259,18 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
     await request(scoped, 501, undefined, undefined, protocol)
     assert.equal((await latestActivity()).note, name + ' · HTTP 501')
   }
-  await exerciseFind({ request, b, inbox, archive, sync, keys, stats, activity: latestActivity })
+  await exerciseFind({
+    request,
+    b,
+    inbox,
+    archive,
+    sync,
+    keys,
+    stats,
+    activity: latestActivity,
+    recent,
+    report: async () => (await owner('health', { box })).search,
+  })
   assert.doesNotMatch(JSON.stringify((await owner('health', { box })).events), /lighthouse|PrivateCommand/i)
   console.log('PASS older Inbox search, combined IDs, paired-only redacted search diagnostics')
   assert.equal(encode(C('MIME'))[6], 0x10)

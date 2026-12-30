@@ -12,11 +12,13 @@ import {
 import { ConnectionFailure, GmailHttpError, TooLarge } from './google.ts'
 import { FindCache, usageForLists, type FindUsage } from './find-cache.ts'
 import { inView } from './inbox.ts'
-import { A, E, I } from './mail.ts'
+import { A, E, I, type Message } from './mail.ts'
+import { searchScope, SearchPause } from './search-budget.ts'
 
 const F = page(25)
 const E2 = page(22)
-const limit = 100
+// Leave room for follow-up reads even on a cold cache (3,010 units).
+const limit = 150
 
 export class FindFailure extends Error {
   constructor(stage: string, error: unknown) {
@@ -41,7 +43,7 @@ async function request<T>(stage: string, task: Promise<T>) {
   try {
     return await task
   } catch (e) {
-    if (e instanceof GmailHttpError && e.status === 401) throw e
+    if (e instanceof SearchPause || (e instanceof GmailHttpError && e.status === 401)) throw e
     throw new FindFailure(stage, e)
   }
 }
@@ -95,6 +97,7 @@ export async function findMail(
   cache: SyncKvStorage,
   current: () => void,
   previews: FindCache,
+  known?: (folder: string, remote: string) => Message | undefined,
 ) {
   let usage: FindUsage | undefined
   const invalid = (note: string) => ({ result: F('Find', F('Status', 2)), note, usage })
@@ -146,6 +149,9 @@ export async function findMail(
   const key = 'search:f' + hash(JSON.stringify([id, folder?.id, terms])).slice(0, 16)
   let entry = cache.get<MailSearch>(key)
   if (entry && entry.when <= Date.now() - searchLifetime) entry = undefined
+  const when = entry?.when ?? Date.now()
+  const meter = searchScope.getStore()
+  meter?.begin(when)
   if (entry?.usage) usage = { ...entry.usage }
   // Mail may probe once past the last page even after receiving Total.
   // Return an empty success without waking Gmail or dropping earlier hits.
@@ -180,9 +186,10 @@ export async function findMail(
       ids,
       more,
       attachments: ids.flatMap((id, i) => (files.has(id) ? [i] : [])),
-      when: Date.now(),
+      when,
       folder: 's' + hash(JSON.stringify([key, ids])).slice(0, 16),
       collections: {},
+      issued: {},
     }
     usage = usageForLists(ids.length ? 2 : 1)
     previews.associate(entry.folder, threads)
@@ -190,7 +197,7 @@ export async function findMail(
   // A message can leave the folder between listing IDs and getting previews.
   // Skip stale rows in the page offsets without renumbering issued ServerIds.
   const positions = entry.ids.flatMap((id, i) => (id ? [i] : []))
-  const batch = positions.slice(start, Math.min(end + 1, start + 4))
+  const batch = positions.slice(start, Math.min(end + 1, start + 12))
   const messages = batch.map((index) => searchMessage(entry, index))
   const pageUsage = usage ?? usageForLists(0)
   const requested = positions.slice(start, Math.min(end + 1, start + 25)).map((i) => entry.ids[i])
@@ -200,6 +207,8 @@ export async function findMail(
   )
   current()
   const results: Tag[] = []
+  let synced = 0,
+    snippets = 0
   for (const [i, mail] of summaries.entries()) {
     const index = batch[i]
     const labels = mail?.labels ?? []
@@ -207,14 +216,27 @@ export async function findMail(
     if (!mail || !target || !inView(target.label, labels)) {
       entry.ids[index] = ''
       delete entry.collections![index]
+      if (entry.issued) delete entry.issued[index]
       continue
     }
+    // Match existing items only in the delivered view of this login.
+    // For older mail, keep a stable read-only identifier across queries.
+    // An unexpired search still has to authorize the exact folder and ID.
+    const remote = entry.ids[index]
+    const existing = known?.(target.id, remote)
+    let serverId = messages[i].id
+    if (entry.issued) {
+      serverId = existing?.id ?? 'u' + hash(JSON.stringify([target.id, remote])).slice(0, 24) + ':1'
+      entry.issued[index] = serverId
+      if (existing) synced++
+    }
+    if (mail.snippet) snippets++
     entry.collections![index] = target.id
     results.push(
       F(
         'Result',
         A('Class', 'Email'),
-        A('ServerId', messages[i].id),
+        A('ServerId', serverId),
         A('CollectionId', target.id),
         F(
           'Properties',
@@ -223,7 +245,7 @@ export async function findMail(
           E('DisplayTo', mail.to),
           mail.cc ? F('DisplayCc', mail.cc) : undefined,
           E('Importance', 1),
-          E('Read', labels.includes('UNREAD') ? 0 : 1),
+          E('Read', !existing?.sentAsRead && labels.includes('UNREAD') ? 0 : 1),
           E2('IsDraft', labels.includes('DRAFT') ? 1 : 0),
           mail.snippet ? F('Preview', mail.snippet) : undefined,
           entry.attachments ? F('HasAttachments', entry.attachments.includes(index) ? 1 : 0) : undefined,
@@ -241,6 +263,7 @@ export async function findMail(
   const older = results.filter(
     (hit) => Date.parse(get(sub(hit, 'Properties'), 'DateReceived')) < cutoff,
   ).length
+  meter?.page(total, !!entry.more, results.length, older, snippets, synced, usage)
   const sent = results.length ? start + 1 + '–' + (start + results.length) : '0'
   return respond(
     1,
