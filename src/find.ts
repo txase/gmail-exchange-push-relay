@@ -197,20 +197,20 @@ export async function findMail(
   // A message can leave the folder between listing IDs and getting previews.
   // Skip stale rows in the page offsets without renumbering issued ServerIds.
   const positions = entry.ids.flatMap((id, i) => (id ? [i] : []))
-  const batch = positions.slice(start, Math.min(end + 1, start + 12))
-  const messages = batch.map((index) => searchMessage(entry, index))
+  // The cache returns only the first 12 positions if any preview is missing.
+  const candidates = positions.slice(start, Math.min(end + 1, start + 48))
+  const messages = candidates.map((index) => searchMessage(entry, index))
   const pageUsage = usage ?? usageForLists(0)
-  const requested = positions.slice(start, Math.min(end + 1, start + 25)).map((i) => entry.ids[i])
   const summaries = await request(
     'Read metadata · requested ' + range,
-    previews.page(access, messages, requested, entry.folder, pageUsage),
+    previews.page(access, messages, entry.folder, pageUsage),
   )
   current()
   const results: Tag[] = []
   let synced = 0,
     snippets = 0
   for (const [i, mail] of summaries.entries()) {
-    const index = batch[i]
+    const index = candidates[i]
     const labels = mail?.labels ?? []
     const target = folder ?? tree.folders.find((f) => f.label && inView(f.label, labels))
     if (!mail || !target || !inView(target.label, labels)) {

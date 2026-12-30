@@ -167,14 +167,29 @@ export class FindCache {
     await this.check(token, usageForLists(0))
     return this.headers(id)
   }
-  async page(token: string, batch: Message[], requested: string[], folder: string, usage: FindUsage) {
-    if (!batch.length) return []
+  private expire() {
     const now = Date.now()
     for (const [id, row] of this.rows) if (row.until <= now) this.rows.delete(id)
     for (const [key, group] of this.groups) if (group.until <= now) this.groups.delete(key)
+  }
+  async page(token: string, candidates: Message[], folder: string, usage: FindUsage) {
+    if (!candidates.length) return []
+    this.expire()
+    const isCached = (m: Message) => this.rows.has(m.remote!)
+    const batch = candidates.slice(0, 12)
     // A stored push cursor can predate this entire cache. Establish a live
     // baseline before the first read, even after hibernation or expiry.
-    if (!this.rows.size || batch.some((m) => this.rows.has(m.remote!))) await this.check(token, usage)
+    if (!this.rows.size || batch.some(isCached)) {
+      await this.check(token, usage)
+      // History can invalidate any row. Expand only after checking the
+      // entire range so a miss never triggers a wider set of Gmail reads.
+      this.expire()
+      if (candidates.every(isCached)) {
+        usage.baseline += 20 * candidates.length
+        usage.reused += candidates.length
+        return candidates.map((m) => this.rows.get(m.remote!)!.value)
+      }
+    }
 
     usage.baseline += 20 * batch.length
     const found = new Map<string, Preview>()
@@ -191,7 +206,9 @@ export class FindCache {
         usage.reused++
       } else if (thread) pending.set(thread, new Set())
     }
-    for (const id of requested) {
+    // Preserve the 25-item lookahead for thread grouping on mixed pages.
+    for (const m of candidates.slice(0, 25)) {
+      const id = m.remote!
       const thread = threads?.get(id)
       if (thread && !this.rows.has(id)) pending.get(thread)?.add(id)
     }

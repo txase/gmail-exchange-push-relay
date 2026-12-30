@@ -7,7 +7,7 @@ import { findMail } from '../src/find.ts'
 
 const F = page(25)
 const tree = { folders: [{ id: '2', label: 'INBOX' }] }
-const query = (key, start) =>
+const query = (key, start, count) =>
   F(
     'Find',
     F('SearchId', key),
@@ -16,7 +16,7 @@ const query = (key, start) =>
       F(
         'MailBoxSearchCriterion',
         F('Query', A('Class', 'Email'), A('CollectionId', '2'), F('FreeText', 'privatequery')),
-        F('Options', F('Range', start + '-' + (start + 3))),
+        F('Options', F('Range', start + '-' + (start + count - 1))),
       ),
     ),
   )
@@ -100,9 +100,9 @@ export async function exerciseCache() {
     if (missing.has(id)) return new Response(null, { status: 404 })
     return Response.json(metadata(id))
   }
-  async function request(id, start = 0) {
+  async function request(id, start = 0, count = 4) {
     const r = await findMail(
-      query(id, start),
+      query(id, start, count),
       async () => 'fake',
       tree,
       durable,
@@ -136,6 +136,31 @@ export async function exerciseCache() {
     grouping = 1
     const single = await scan('group')
     assert.equal(single.usage.units, 2011)
+    // A change beyond the first 12 invalidates the wider page. Do not
+    // retrieve the affected preview until Mail requests its position.
+    head++
+    read.add('m20')
+    change = { history: [{ id: String(head), labelsRemoved: [{ message: { id: 'm20' } }] }] }
+    const partial = await request('wide', 0, 101)
+    assert.equal(partial.props.length, 12)
+    assert.equal(partial.usage.reused, 12)
+    assert.equal(partial.usage.units, 13)
+    const mixed = await request('wide', 12, 101)
+    assert.equal(mixed.props.length, 12)
+    assert.equal(get(mixed.props[8], 'Read'), '1')
+    assert.equal(mixed.usage.units, 34)
+    const narrow = await request('wide', 24, 19)
+    assert.equal(narrow.props.length, 19)
+    assert.equal(narrow.usage.units, 35)
+    head++
+    change = { nextPageToken: 'incomplete' }
+    const invalidated = await request('incomplete', 0, 101)
+    assert.equal(invalidated.props.length, 12)
+    assert.equal(invalidated.usage.reused, 0)
+    assert.equal(invalidated.usage.units, 253)
+    read.clear()
+    head = 10
+    change = undefined
     grouping = 4
     durable.clear()
     memory = new FindCache('10')

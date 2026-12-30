@@ -51,10 +51,10 @@ export async function exerciseFind({
   )
   assert.equal(findTerms('before:2023-02-29'), undefined)
 
-  const query = (text = 'lighthouse', folder = inbox, range = '0-24') =>
+  const query = (text = 'lighthouse', folder = inbox, range = '0-24', id = searchId) =>
     F(
       'Find',
-      F('SearchId', searchId),
+      F('SearchId', id),
       F(
         'ExecuteSearch',
         F(
@@ -203,9 +203,9 @@ async function replayPages(query, inbox) {
   cache.list = () => cache
   const tree = { folders: [{ id: inbox, label: 'INBOX' }] }
   const previews = new FindCache('100')
-  const run = async (text, range) => {
+  const run = async (text, range, id) => {
     const response = await findMail(
-      query(text, inbox, range),
+      query(text, inbox, range, id),
       async () => {
         tokens++
         return 'fake'
@@ -252,10 +252,14 @@ async function replayPages(query, inbox) {
   try {
     for (const text of ['sailing', 'hiking']) {
       const seen = new Set()
+      const cold = []
       for (let i = 0; i < 150; i += 12) {
         const page = await run(text, i + '-' + (i + 24))
         assert.equal(get(page, 'Range'), i + '-' + Math.min(149, i + 11))
-        for (const hit of all(page, 'Result')) seen.add(get(hit, 'ServerId'))
+        for (const hit of all(page, 'Result')) {
+          seen.add(get(hit, 'ServerId'))
+          cold.push(encode(hit))
+        }
       }
       assert.equal(seen.size, 150)
       const before = { units, tokens }
@@ -265,9 +269,25 @@ async function replayPages(query, inbox) {
         assert(!sub(page, 'Result'))
       }
       assert.deepEqual({ units, tokens }, before)
+      if (text !== 'sailing') continue
+      // A new SearchId with the same criteria and iPhone's 101-item range.
+      // The initial profile check must precede the first metadata reads
+      // even when a saved push cursor (100) is behind the live head (101).
+      assert.equal(units, 3011)
+      const warm = []
+      for (const start of [0, 48, 96, 144]) {
+        const page = await run(text, start + '-' + (start + 100), 'repeat')
+        assert.equal(get(page, 'Range'), start + '-' + Math.min(149, start + 47))
+        for (const hit of all(page, 'Result')) warm.push(encode(hit))
+      }
+      assert.deepEqual(warm, cold)
+      assert.equal(units - before.units, 14) // Two lists and four profile checks.
+      assert.equal(tokens - before.tokens, 4)
     }
-    assert.equal(units, 6021)
-    console.log('PASS two Find replays, 300 unique results, terminal probes, 6021 estimated quota units')
+    assert.equal(units, 6035)
+    console.log(
+      'PASS 150 identical Find hits in 13 cold and 4 warm pages, 14 repeat units and free terminal probes',
+    )
   } finally {
     globalThis.fetch = original
   }
