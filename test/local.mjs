@@ -10,7 +10,7 @@ import { once } from 'node:events'
 import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-for (const fixture of ['transition', 'draft-mime', 'delivery', 'attachments']) {
+for (const fixture of ['transition', 'draft-mime', 'delivery', 'attachments', 'body-text']) {
   const child = spawn(process.execPath, ['test/' + fixture + '.mjs'], { stdio: 'inherit' })
   assert.equal((await once(child, 'exit'))[0], 0, fixture + ' test failed')
 }

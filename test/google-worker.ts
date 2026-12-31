@@ -164,6 +164,8 @@ globalThis.fetch = async (input, init) => {
   if (path !== 'messages/' + id) throw Error('Unexpected path')
   if (url.searchParams.get('format') === 'raw')
     return json({ raw: Buffer.from('Subject: ' + who + '\r\n\r\nBody of ' + who).toString('base64url') })
+  // Exercise actual Worker conversion for HTML-only and mislabeled mail.
+  const body = Buffer.from('<style>ignore</style><div>Body &#111;f <b>' + who + '</b></div>')
   return json({
     id,
     labelIds: who === 'one' && id === 'original' && read ? ['INBOX'] : ['INBOX', 'UNREAD'],
@@ -177,8 +179,8 @@ globalThis.fetch = async (input, init) => {
       ],
       parts: [
         {
-          mimeType: 'text/plain',
-          body: { data: Buffer.from('Body of ' + who).toString('base64url'), size: 11 },
+          mimeType: who === 'one' ? 'text/html' : 'text/plain',
+          body: { data: body.toString('base64url'), size: body.length },
         },
         { filename: 'hello.txt', mimeType: 'text/plain', body: { size: data.length, attachmentId: 'file' } },
       ],

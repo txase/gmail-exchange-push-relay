@@ -20,6 +20,7 @@ import {
 import { hash } from './credentials.ts'
 import { all, sub, get, page, wire, wbxml, multipart, type Tag, type Source } from './codec.ts'
 import { base64 } from './mime.ts'
+import { bodyText } from './body-text.ts'
 import type { FindCache } from './find-cache.ts'
 import { searchScope, type TrackFetch } from './search-budget.ts'
 
@@ -61,6 +62,7 @@ type Mail = {
 }
 const MiB = 1024 * 1024
 const limit = 6 * MiB
+const textPartLimit = 256 * 1024
 const clean = (v = '') => v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
 function header(p: Part, name: string) {
   return clean(p.headers?.find((h) => h.name.toLowerCase() === name)?.value)
@@ -69,17 +71,34 @@ function header(p: Part, name: string) {
 }
 function extract(root: Part) {
   const files: Part[] = []
-  let text = ''
+  let plain: Part | undefined, html: Part | undefined
   function walk(p: Part, depth: number) {
     if (depth > 16 || files.length >= 48) return
     if (p.filename || (p.body?.attachmentId && p.mimeType !== 'text/plain' && p.mimeType !== 'text/html')) {
       files.push(p)
-    } else if (p.mimeType === 'text/plain' && p.body?.data && !text) {
-      text = clean(Buffer.from(p.body.data, 'base64url').toString('utf8')).slice(0, 262144)
+    } else if (p.body?.data && (p.mimeType === 'text/plain' || p.mimeType === 'text/html')) {
+      if (/^\s*attachment\b/i.test(header(p, 'content-disposition'))) return
+      if (p.mimeType === 'text/plain') plain ??= p
+      else html ??= p
     } else for (const part of p.parts || []) walk(part, depth + 1)
   }
   walk(root, 0)
-  return { files, text }
+  return { files, plain, html }
+}
+function snippetText(mail: Mail, limit: number) {
+  return clean(bodyText(clean(mail.snippet?.slice(0, 4096)), false, limit)).trim()
+}
+function readableBody(mail: Mail, parts: ReturnType<typeof extract>, limit: number) {
+  // Decode only when a text body is needed. A MIME fetch or attachment
+  // download should never pay for HTML parsing or use the converted data.
+  for (const part of [parts.plain, parts.html]) {
+    const data = part?.body?.data
+    if (!data) continue
+    const input = Buffer.from(data.slice(0, 4 * Math.ceil(textPartLimit / 3)), 'base64url').toString('utf8')
+    const text = clean(bodyText(clean(input), part.mimeType === 'text/html', limit))
+    if (text.trim()) return text
+  }
+  return snippetText(mail, limit) || 'Open Gmail to view this message.'
 }
 function source(b: Buffer): Source {
   return {
@@ -163,7 +182,7 @@ function summary(mail: Mail) {
     replyTo: header(parts, 'reply-to'),
     subject: header(parts, 'subject') || '(No subject)',
     date: Number.isFinite(date.getTime()) ? date.toISOString() : undefined,
-    snippet: Array.from(clean(mail.snippet)).slice(0, 255).join(''),
+    snippet: Array.from(snippetText(mail, 255)).slice(0, 255).join(''),
   }
 }
 export async function preview(token: string, m: Message) {
@@ -408,7 +427,7 @@ export class Reader {
     }
     mail ??= headersOnly ? await this.headers(m) : await this.full(m)
     const p = mail.payload
-    const { files, text } = extract(p)
+    const partsInMail = extract(p)
     const subject = header(p, 'subject') || '(No subject)'
     // full() verified the Gmail message ID. Require the labels together
     // on that very message, even when Sent syncs before Inbox. Consume
@@ -428,7 +447,7 @@ export class Reader {
         m.read = true
       }
     }
-    const parts = files.map((f, i) =>
+    const parts = partsInMail.files.map((f, i) =>
       B(
         'Attachment',
         B(
@@ -467,7 +486,7 @@ export class Reader {
       const fallback =
         opt.type === 4 ? '\n\nFull MIME is unavailable for this message. Open Gmail for the original.' : ''
       body = bodyData(
-        { ...m, body: (text || clean(mail.snippet) || 'Open Gmail to view this message.') + fallback },
+        { ...m, body: readableBody(mail, partsInMail, opt.limit) + fallback },
         { ...opt, type: opt.type === 4 ? 1 : opt.type },
       )
     }
@@ -494,7 +513,7 @@ export class Reader {
       flagTag(m.label ? mail.labelIds?.includes('STARRED') : false),
       ...(this.draftFields && m.label === 'DRAFT' ? [email2('IsDraft', 1), ...draftRoot(m, email)] : []),
       E('ContentClass', 'urn:content-classes:message'),
-      B('NativeBodyType', 1),
+      B('NativeBodyType', partsInMail.html ? 2 : 1),
     ].filter((prop) => includes(prop.page, prop.name))
   }
   async file(m: Message, index: number, ref: string, opt: Tag | undefined, bins?: Source[]) {
