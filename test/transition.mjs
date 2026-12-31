@@ -159,8 +159,17 @@ await readRoundTrip({ kv, box, sync, part, control })
 await labelRoundTrip({ kv, box, send, sync, part, control, oldFolders: folders, readId, inboxKey: key })
 
 // A refresh failure must distinguish an expired grant from a temporary outage.
+let alarmAt
 const retryBox = new Mailbox(
-  { storage: { kv, setAlarm: async () => {} }, getWebSockets: () => [] },
+  {
+    storage: {
+      kv,
+      setAlarm: async (at) => {
+        alarmAt = at
+      },
+    },
+    getWebSockets: () => [],
+  },
   { VAULT_KEY: vault },
 )
 const refresh = async (response) => {
@@ -169,10 +178,102 @@ const refresh = async (response) => {
   assert.equal(failure.status, 503)
   return control('health')
 }
-assert.equal((await refresh(new Response(null, { status: 503 }))).needsAuthorization, false)
+const unavailable = await refresh(new Response(null, { status: 503 }))
+assert.equal(unavailable.needsAuthorization, false)
+assert.equal(unavailable.limited, false)
+assert.equal(unavailable.nextCheck, alarmAt)
+assert(alarmAt > Date.now() + 890000 && alarmAt <= Date.now() + 900000)
+const limited = await refresh(new Response(null, { status: 429 }))
+assert.equal(limited.limited, true)
+assert.equal(limited.nextCheck, alarmAt)
+const retry = () => retryBox.fetch(new Request('https://mailbox/_resync', { method: 'POST', body: '{}' }))
+assert.equal((await retry()).status, 429)
+kv.put('health', { ...kv.get('health'), nextCheck: Date.now() - 1 })
 assert.equal(
   (await refresh(Response.json({ error: 'invalid_grant' }, { status: 400 }))).needsAuthorization,
   true,
 )
 assert.equal((await control('device-status')).needsAuthorization, true)
-console.log('PASS expired authorization prompts reconnect, transient failures stay retryable')
+assert.equal((await retry()).status, 409)
+console.log('PASS expired authorization, quota waits and scheduled retries for transient failures')
+
+// An inactive watch keeps polling, while a rejected renewal can leave a
+// valid watch in place. Check the exact deadlines returned to the owner.
+kv.put('connection', {
+  id,
+  authorized: true,
+  encrypted: seal(vault, id, {
+    email,
+    refresh: 'dummy',
+    client: 'dummy',
+    secret: 'dummy',
+    push: true,
+    project: 'relay-test',
+  }),
+})
+kv.delete('health')
+kv.put('sessions', [])
+let watchStatus = 503,
+  snapshotStatus = 200
+globalThis.fetch = async (url) => {
+  const u = new URL(url)
+  if (u.origin === 'https://oauth2.googleapis.com')
+    return Response.json({ access_token: 'dummy', expires_in: 3600 })
+  assert.equal(u.origin, 'https://gmail.googleapis.com')
+  if (u.pathname.endsWith('/watch'))
+    return Response.json({ expiration: String(Date.now() + 86400000) }, { status: watchStatus })
+  assert(u.pathname.endsWith('/messages'))
+  return Response.json(
+    snapshotStatus === 200 ? { messages: [] } : { error: { errors: [{ reason: 'rateLimitExceeded' }] } },
+    { status: snapshotStatus },
+  )
+}
+assert.equal((await retry()).status, 200)
+const polling = await control('health')
+assert.equal(polling.watchIssue, 'failed')
+assert.equal(polling.failed, false)
+assert.equal(polling.expires, 0)
+assert.equal(polling.nextCheck, alarmAt)
+assert.equal(alarmAt, polling.last + 900000)
+assert(polling.retryWatchAt > Date.now() + 3590000)
+const due = Date.now() + 30000
+kv.put('health', { ...kv.get('health'), renew: due })
+await retryBox.alarm()
+assert.equal(alarmAt, due)
+watchStatus = 200
+assert.equal((await retry()).status, 200)
+const restored = await control('health')
+assert.equal(restored.watchIssue, undefined)
+assert.equal(restored.retryWatchAt, undefined)
+assert(restored.expires > Date.now())
+assert.equal(restored.nextCheck, restored.last + 1800000)
+watchStatus = 429
+assert.equal((await retry()).status, 200)
+assert.equal((await control('health')).watchIssue, 'quota')
+assert.equal((await control('health')).expires, restored.expires)
+assert.equal((await retry()).status, 429)
+snapshotStatus = 403
+await retryBox.alarm()
+assert.equal((await control('health')).limited, true)
+snapshotStatus = 200
+watchStatus = 200
+kv.put('health', { ...kv.get('health'), renew: 0 })
+await retryBox.alarm()
+assert.equal((await control('health')).limited, undefined)
+assert.equal((await control('health')).watchIssue, undefined)
+// The Inbox can fail in the same attempt as a watch renewal. Keep
+// the Google quota deadline across the earlier Inbox retry.
+watchStatus = 429
+snapshotStatus = 503
+assert.equal((await retry()).status, 503)
+const combined = await control('health')
+assert.equal(combined.failed, true)
+assert.equal(combined.watchIssue, 'quota')
+assert(combined.retryWatchAt > combined.nextCheck)
+assert.equal((await retry()).status, 429)
+snapshotStatus = 200
+watchStatus = 200
+await retryBox.alarm()
+assert.equal((await control('health')).failed, false)
+assert.equal((await control('health')).retryWatchAt, combined.retryWatchAt)
+console.log('PASS polling, renewal deadline, live watch preservation, quota and automatic recovery')

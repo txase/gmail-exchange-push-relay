@@ -144,7 +144,7 @@ export async function exchange(
     signal: AbortSignal.timeout(10000),
   })
   if (response.status >= 300 && response.status < 400) throw new ConnectionFailure('redirect')
-  if (response.status === 429 || response.status >= 500) throw new ConnectionFailure('busy')
+  if (response.status === 429 || response.status >= 500) throw new ConnectionFailure('busy', response.status)
   if (!response.ok) {
     const problem = await response.json<{ error?: string }>().catch(() => null)
     if (problem?.error === 'invalid_client' || problem?.error === 'unauthorized_client')

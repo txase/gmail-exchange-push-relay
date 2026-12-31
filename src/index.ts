@@ -55,9 +55,17 @@ type Health = {
   last: number
   expires: number
   renew: number
+  nextCheck?: number
+  watchIssue?: 'failed' | 'quota'
+  limited?: boolean
   failed?: boolean
   needsAuthorization?: boolean
   notified?: number
+}
+function rateLimited(error: unknown) {
+  return error instanceof GmailHttpError
+    ? error.quota
+    : error instanceof ConnectionFailure && error.status === 429
 }
 type Entry = { time: number; action: string; note: string; device: string; find?: FindUsage }
 type Listener = { device: string; boot: string; start: number; folders: string[]; seconds: number }
@@ -250,6 +258,20 @@ export class Mailbox extends DurableObject<Env> {
       lastSync: views.get<number>('lastSync'),
     }
   }
+  private deliveryHealth(current: Connection) {
+    const h = this.health()
+    return {
+      last: h.last,
+      notified: h.notified,
+      expires: h.expires,
+      failed: h.failed,
+      needsAuthorization: !authorized(current) || !!h.needsAuthorization,
+      limited: h.limited,
+      nextCheck: h.nextCheck,
+      watchIssue: h.watchIssue,
+      retryWatchAt: h.watchIssue || !h.expires ? h.renew : undefined,
+    }
+  }
   private report(current: Connection, logins: Login[]) {
     const devices = logins.map(({ user, device }) => ({ user, ...this.deviceStatus(device) }))
     const delivery = this.sessions()
@@ -266,13 +288,8 @@ export class Mailbox extends DurableObject<Env> {
       return { time, action, note, ...(index >= 0 && { device: index + 1 }) }
     })
     const search = searchReport(this.kv)
-    const { last, notified, expires, failed, needsAuthorization } = this.health()
     return json({
-      last,
-      notified,
-      expires,
-      failed,
-      needsAuthorization: !authorized(current) || !!needsAuthorization,
+      ...this.deliveryHealth(current),
       devices,
       delivery,
       events,
@@ -327,6 +344,7 @@ export class Mailbox extends DurableObject<Env> {
     const previous = this.kv.get<string>('history')
     if (history && previous && BigInt(previous) >= BigInt(history)) return json({ ok: true })
     this.updating = true
+    let renewal: Pick<Health, 'expires' | 'renew' | 'watchIssue'> | undefined
     try {
       const same = () => this.current()?.encrypted === connection.encrypted
       const grant = unseal<Grant>(this.env.VAULT_KEY, connection.id, connection.encrypted)
@@ -336,9 +354,14 @@ export class Mailbox extends DurableObject<Env> {
         try {
           h.expires = await watch(token, grant.project)
           h.renew = Math.min(Date.now() + 86400000, h.expires - 3600000)
-        } catch {
+          delete h.watchIssue
+        } catch (error) {
+          // A failed renewal does not cancel a still-valid watch.
+          h.watchIssue = rateLimited(error) ? 'quota' : 'failed'
           h.renew = Date.now() + 3600000
         }
+        // Keep the watch result even if the subsequent Inbox check fails.
+        renewal = { expires: h.expires, renew: h.renew, watchIssue: h.watchIssue }
       }
       const [listing, delta] = await Promise.all([
         snapshot(token, !!h.includeOlder),
@@ -362,7 +385,11 @@ export class Mailbox extends DurableObject<Env> {
       if (force) h.resend = h.sequence
       h.last = Date.now()
       h.failed = false
+      delete h.limited
       delete h.needsAuthorization
+      h.nextCheck = h.last + (h.expires > h.last ? 1800000 : 900000)
+      // Frequent checks must not push the advertised watch retry further out.
+      if (h.watchIssue && h.renew > h.last) h.nextCheck = Math.min(h.nextCheck, h.renew)
       this.kv.put('health', h)
       if (history || force || s.rev !== rev)
         this.log(
@@ -408,14 +435,19 @@ export class Mailbox extends DurableObject<Env> {
           }
         }
       if (dirty) this.wake()
-      await this.ctx.storage.setAlarm(Date.now() + (h.expires > Date.now() ? 1800000 : 900000))
+      await this.ctx.storage.setAlarm(h.nextCheck)
       return json(h)
     } catch (e) {
       if (this.current()?.encrypted === connection.encrypted) {
         if (e instanceof GmailHttpError && e.status === 401) this.accessToken = undefined
-        this.kv.put('health', { ...this.health(), failed: true })
-        this.log('Gmail', 'Inbox check failed · retry scheduled')
-        await this.ctx.storage.setAlarm(Date.now() + 900000)
+        const nextCheck = Date.now() + 900000
+        const limited = rateLimited(e)
+        this.kv.put('health', { ...this.health(), ...renewal, failed: true, limited, nextCheck })
+        this.log(
+          'Gmail',
+          limited ? 'Gmail rate limit · retry scheduled' : 'Inbox check failed · retry scheduled',
+        )
+        await this.ctx.storage.setAlarm(nextCheck)
       }
       return json({ error: 'Gmail unavailable. Check your connection and try again.' }, 503)
     } finally {
@@ -435,16 +467,7 @@ export class Mailbox extends DurableObject<Env> {
     const current = this.current()
     if (path === '/_device-status' && current && data.device) {
       if (this.kv.get('revoked:' + data.device)) return json({}, 401)
-      const { last, notified, expires, failed, needsAuthorization } = this.health()
-      return json({
-        paired: true,
-        ...this.deviceStatus(data.device),
-        expires,
-        notified,
-        failed,
-        last,
-        needsAuthorization: !authorized(current) || !!needsAuthorization,
-      })
+      return json({ paired: true, ...this.deviceStatus(data.device), ...this.deliveryHealth(current) })
     }
     if (path === '/_connect' && data.id && data.encrypted && data.token) {
       if (this.updating || this.kv.get('disconnected')) return json({ error: 'Retry connection.' }, 409)
@@ -487,7 +510,16 @@ export class Mailbox extends DurableObject<Env> {
     if (path === '/_health') return this.report(current, data.devices ?? [])
     if (!authorized(current))
       return path === '/_notify' ? json({}) : json({ error: 'Reconnect Gmail to continue.' }, 409)
-    if (path === '/_resync') return this.update(current, undefined, true)
+    if (path === '/_resync') {
+      const h = this.health()
+      if (h.needsAuthorization) return json({ error: 'Reconnect Gmail to continue.' }, 409)
+      if (
+        (h.limited && h.nextCheck && h.nextCheck > Date.now()) ||
+        (h.watchIssue === 'quota' && h.renew > Date.now())
+      )
+        return json({ error: 'Google is limiting requests. The relay will retry automatically.' }, 429)
+      return this.update(current, undefined, true)
+    }
     if (path === '/_notify') return this.update(current, data.history)
     return json({}, 404)
   }
