@@ -1,15 +1,17 @@
 # Gmail Exchange ActiveSync Mail Relay
 
-**Get Gmail push in the iOS Mail app.** When you add a personal Gmail account through the Google option on iPhone, Apple Mail fetches new mail periodically. I wanted time-sensitive messages to arrive right away without having to use the Gmail app. This relay lets you add Gmail as a Microsoft Exchange account in Mail and receive push updates through Exchange ActiveSync.
+**Free Gmail push in the iOS Mail app.** When you add a personal Gmail account through the Google option on iPhone, Apple Mail only fetches for mail at most every 15 minutes. I want messages to arrive right away, so I've been using the official Gmail app. But I've grown tired of its bugs and deterioration of UX over time. Now, this relay lets me add Gmail as a Microsoft Exchange account in Mail and receive push updates through the Exchange connection type. And it does so for free, using my [Cloudflare](https://cloudflare.com) account.
 
-- **Hosting** — Run the relay in your own Cloudflare account on Workers Free. Use the included `mail-relay.<your-account-subdomain>.workers.dev` address or your own domain.
-- **Clients** — Tested with Apple Mail on iPhone. Other clients need manual Exchange ActiveSync setup, Basic authentication over HTTPS and Direct Push (`Ping`). On macOS, Mail uses a different Exchange protocol. Add Gmail through Google instead. The Mac can use IMAP IDLE while connected.
+- **Hosting** — Run the relay in your own Cloudflare account on the Workers Free plan. Use the included `mail-relay.<your-account-subdomain>.workers.dev` address or bring your own domain.
+- **Clients** — Tested with Apple Mail on iPhone. Other clients may work. Note: Do not use this relay on macOS, it's unnecessary. Unlike iOS Mail, macOS Mail supports IMAP IDLE, so email comes through immediately from Gmail.
 
-**AS-IS / NO WARRANTY.** I'm using this personally, but consider this project to be a personal project of mine that you can evaluate, fork, and use for your own purposes. I make no promises of functionality, fixes (of any kind), etc.
+**AS-IS / NO WARRANTY.** I'm using this personally, but consider this project to be a personal project of mine that you can evaluate, fork, and use for your own purposes. I make no promises of functionality, fixes (of any kind), etc. I used Codex + Astra 6.3 xHigh for development, Claude Code + Mythos 5.2 for security review, and my background as an [app and AI security engineer](https://archodex.com) for architectural direction.
 
 ## Quick start
 
-Use a computer with [Node.js 24 and npm](https://nodejs.org/), a passkey-capable browser, a Cloudflare account and a Google account that can create Cloud projects.
+If you're a human: Ask your AI agent to set it up for you. If you're an agent, or you just want to do it manually, read on :).
+
+Start with an environment that has [Node.js and npm](https://nodejs.org/), a passkey-capable browser, a [Cloudflare](https://cloudflare.com) account and a Google account that can create Cloud projects.
 
 1. **Deploy to Cloudflare.** Download or clone this repository and run the command below in the project directory. Sign in to Cloudflare, select your account and press Enter for the free `workers.dev` address. Confirm the account and URL. Back up the three files the installer lists.
 
@@ -28,7 +30,7 @@ No. Cloudflare [provides HTTPS on workers.dev](https://developers.cloudflare.com
 
 ## Will it fit on the Cloudflare Workers Free plan?
 
-Ordinary personal use should generally fit. In one 24-hour sample of mine, the relay used about **4% of the daily Worker request allowance, 5% of Durable Object duration and 12% of database writes**. Those allowances are shared across your Cloudflare account.
+Ordinary personal use should generally fit. In one 24-hour sample of mine, the relay used about **4% of the daily Worker request allowance, 5% of Durable Object duration and 12% of database writes**. Those allowances are shared across your Cloudflare account, though.
 
 Storage depends on the number of devices, synced folders and recent sends and draft saves. The relay keeps sync state and temporary receipts. It does not archive message bodies or attachments. Large transfers can still hit per-request limits. See the [usage figures and limits](docs/deployment.md#free-tier-budget).
 
@@ -45,13 +47,13 @@ flowchart LR
   I[Mail app] <-->|ActiveSync Ping and Sync| W
 ```
 
-The Worker holds the client's long-running Ping while the mailbox object can sleep. A Google notification prompts the relay to check Gmail and signal a change. The app fetches messages with Sync and decides when to show an alert. If you skip Pub/Sub during setup, the relay checks Gmail every 15 minutes and loses instant delivery.
+The Worker holds the client's long-running Ping while the mailbox object can sleep. A Google notification prompts the relay to check Gmail and signal a change. The app fetches messages with Sync and decides when to show an alert.
 
 ## Features and limits
 
 | Area | Behavior |
 | --- | --- |
-| Inbox | Push, read status and attachments. |
+| Inbox | Push, read status, and attachments. |
 | Accounts | One address with Google Personal mode or up to eight with External. Use a separate app password for each device and address, up to 24 logins per relay. |
 | Organization | Two-way read status, stars, archive, moves, Trash and Gmail labels. |
 | Compose | Draft saves, sending, replies and forwarding from the connected Gmail address. |
