@@ -1,3 +1,4 @@
+import { F as folderCommand } from '../src/mail.ts'
 import assert from 'node:assert/strict'
 import { A, B, E, I, P, newClient, newState, sync } from '../src/mail.ts'
 import { get, all, sub } from '../src/codec.ts'
@@ -12,7 +13,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 export async function exerciseInbox({ folder, a, owner, stats, origin, notify }) {
   assert.equal(new URL(origin).hostname, 'localhost')
   const box = a.box
-  const health = async () => (await owner('health', { box })).paging
+  const health = async () => (await owner('health', { box })).fixture.paging
   const request = async (c) => {
     const part = col(await a.request(A('Sync', A('Collections', c))))
     assert.equal(get(part, 'Status'), '1')
@@ -77,6 +78,7 @@ export async function exerciseInbox({ folder, a, owner, stats, origin, notify })
     // A second paired login on this mailbox starts with its own one-day
     // window, even with the same phone DeviceId. Revoke it independently.
     const other = await owner('issue', { box, label: 'Other phone' })
+    await a.request(folderCommand('FolderSync', folderCommand('SyncKey', 0)), 200, other.user, other)
     const second = async (key, status = 200) =>
       col(await a.request(A('Sync', A('Collections', phonePull(folder, key, 1))), status, other.user, other))
     let otherKey = get(await second(0), 'SyncKey')
@@ -89,8 +91,8 @@ export async function exerciseInbox({ folder, a, owner, stats, origin, notify })
       if (!sub(part, 'MoreAvailable')) break
     }
     assert(otherIds.size > 0 && otherIds.size < 36)
-    assert.equal((await health()).filter, 1)
-    assert.equal((await health()).count, otherIds.size)
+    assert.equal((await health()).filter, 2)
+    assert.equal((await health()).depth, 48)
     const outside = await a.request(
       I('ItemOperations', I('Fetch', B('FileReference', ref))),
       200,

@@ -1,5 +1,5 @@
 // A quiet night can easily outlive the activity log's 50 requests.
-// Keep a small, separate timeline for the phone in the folder trial.
+// Keep a small, separate timeline per device.
 import { all, get, sub, type Tag } from './codec.ts'
 
 export const deliveryKey = 'inboxDelivery'

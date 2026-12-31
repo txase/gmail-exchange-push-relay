@@ -4,7 +4,7 @@ import { hash } from './credentials.ts'
 import type { DraftAdjustment, DraftProblem, DraftMarkers, DraftEdit } from './submit.ts'
 import { draftFolder } from './folders.ts'
 
-// Only the current trial phone can use this record. Never persist a raw
+// This record is scoped to one mailbox and device. Never persist a raw
 // header, account, message ID, ClientId, address or message content.
 export const draftStatusKey = 'draftStatus'
 export type DraftStatus = {
@@ -107,8 +107,8 @@ export function draftResult(
 }
 
 // Keep comparison data out of owner responses and logs. This single
-// per-mailbox record is replaced on each confirmed save and cleared on
-// trial changes. A match is diagnostic only, never permission to delete.
+// per-device record is replaced on each confirmed save and cleared on
+// login changes. A match is diagnostic only, never permission to delete.
 export const comparisonKey = 'draftComparison'
 const windowMs = 30 * 60 * 1000
 type GmailIdentity = { draft: string; revision: string }

@@ -11,7 +11,6 @@ import {
   type AuthenticationResponseJSON,
 } from '@simplewebauthn/server'
 import type { Env } from './index.ts'
-import { address } from './mail.ts'
 
 import { site } from './site.ts'
 import { ConnectionFailure, seal, unseal, authorize, connect, config, type Config } from './google.ts'
@@ -21,7 +20,7 @@ type Attempt = {
   session: string
   verifier: string
   version: string
-  modifyBox?: string
+  targetBox?: string
 }
 type Registry = { project: string; push: boolean; blob: string }
 
@@ -59,7 +58,6 @@ type Setup = {
 type Pending = { code: string; until: number; key: WebAuthnCredential }
 type Session = { id: string; until: number }
 export type Account = { id: string; email: string }
-export const demo: Account = { id: 'demo', email: address }
 function cookieName(origin: string, name: string) {
   return (origin === site ? '__Host-' : '') + 'relay-' + name
 }
@@ -90,10 +88,10 @@ export class Access extends DurableObject<Env> {
     return this.ctx.storage.kv
   }
   private get devices() {
-    return this.kv.get<Device[]>('devices') ?? []
+    return (this.kv.get<Device[]>('devices') ?? []).filter((d) => d.box !== 'demo')
   }
   private get accounts() {
-    return this.kv.get<Account[]>('accounts') ?? [demo]
+    return (this.kv.get<Account[]>('accounts') ?? []).filter((a) => a.id !== 'demo')
   }
   private recent<T extends { until: number }>(key: string) {
     return (this.kv.get<T[]>(key) ?? []).filter((x) => x.until > Date.now())
@@ -262,19 +260,15 @@ export class Access extends DurableObject<Env> {
     this.kv.delete('oauth')
     if (!data.code) throw new ConnectionFailure(data.denied ? 'denied' : 'interrupted')
     const conf = unseal<Config>(this.env.VAULT_KEY, 'config', stored.blob)
-    const { grant, token } = await connect(
-      { ...conf, modify: !!attempt.modifyBox },
-      data.code,
-      attempt.verifier,
-    )
+    const { grant, token } = await connect(conf, data.code, attempt.verifier)
     if (
       !this.recent<Session>('sessions').some((x) => x.id === session.id) ||
       this.google()?.blob !== stored.blob
     )
       return error()
     const old = this.accounts.find((a) => a.email === grant.email)
-    if (attempt.modifyBox && old?.id !== attempt.modifyBox) throw new ConnectionFailure('mismatch')
-    if (old?.id === 'demo' || (!old && this.accounts.length >= 9)) throw new ConnectionFailure('limit')
+    if (attempt.targetBox && old?.id !== attempt.targetBox) throw new ConnectionFailure('mismatch')
+    if (!old && this.accounts.length >= 8) throw new ConnectionFailure('limit')
     // Reauthorization retains the mapping only when Google identifies the same address.
     const id = old?.id ?? 'gmail-' + random(16)
     const encrypted = seal(this.env.VAULT_KEY, id, grant)
@@ -322,7 +316,7 @@ export class Access extends DurableObject<Env> {
         }>()
         const g = this.google()
         if (!g?.push || g.project !== project) return error('Invalid project.', 403)
-        const account = this.accounts.find((a) => a.id !== 'demo' && a.email === email)
+        const account = this.accounts.find((a) => a.email === email)
         if (!account) return new Response(null, { status: 204 })
         return this.mail(account.id, 'notify', { history })
       }
@@ -347,7 +341,7 @@ export class Access extends DurableObject<Env> {
         }
       }
       if (path === '/owner/prepare-project') {
-        if (this.accounts.length > 1) return error('A mailbox is already connected.', 409)
+        if (this.accounts.length > 0) return error('A mailbox is already connected.', 409)
         if (typeof data.project !== 'string' || !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(data.project))
           return error('Enter a Google Cloud project ID.', 400)
         const setup: Setup = {
@@ -370,15 +364,13 @@ export class Access extends DurableObject<Env> {
         )
       }
       if (path === '/owner/device-status') {
-        const device = this.devices.find(
-          (d) => d.box !== 'demo' && d.user === data.user && d.box === data.box,
-        )
+        const device = this.devices.find((d) => d.user === data.user && d.box === data.box)
         if (!device) return error('This app login was removed. Refresh your dashboard.', 404)
         if (!device.bound) return json({ paired: false, expired: device.created + 900000 <= Date.now() })
         return this.mail(device.box, 'device-status', { device: device.bound })
       }
       if (path === '/owner/config') {
-        if (this.accounts.length > 1) return error('Disconnect Gmail accounts before changing projects.', 409)
+        if (this.accounts.length > 0) return error('Disconnect Gmail accounts before changing projects.', 409)
         const conf = config(data)
         const setup = this.kv.get<Setup>('setup')
         if (conf.push && (setup?.project !== conf.project || !setup.verified))
@@ -394,11 +386,8 @@ export class Access extends DurableObject<Env> {
         const stored = this.google()
         if (!stored) return error('Set up a Google project first.', 400)
         const conf = unseal<Config>(this.env.VAULT_KEY, 'config', stored.blob)
-        const target =
-          data.mode === 'read-sync'
-            ? this.accounts.find((a) => a.id !== 'demo' && a.id === data.box)
-            : undefined
-        if (data.mode !== undefined && !target) return error('Choose a linked Gmail account.', 400)
+        const target = this.accounts.find((a) => a.id === data.box)
+        if (data.box !== undefined && !target) return error('Choose a linked Gmail account.', 400)
         const state = random(),
           verifier = random(48)
         this.kv.delete('connectionFailure')
@@ -408,27 +397,21 @@ export class Access extends DurableObject<Env> {
           session: session.id,
           verifier,
           version: hash(stored.blob),
-          modifyBox: target?.id,
+          targetBox: target?.id,
         })
-        return json({ url: authorize({ ...conf, modify: !!target }, state, verifier, target?.email) })
+        return json({ url: authorize(conf, state, verifier, target?.email) })
       }
-      if (
-        path === '/owner/disconnect' ||
-        path === '/owner/resync' ||
-        path === '/owner/health' ||
-        path === '/owner/label-names' ||
-        path === '/owner/export-unread' ||
-        path === '/owner/disable-read-sync' ||
-        path === '/owner/unread-window' ||
-        path === '/owner/capture-unread'
-      ) {
-        const account = this.accounts.find((a) => a.id !== 'demo' && a.id === data.box)
+      if (path === '/owner/disconnect' || path === '/owner/resync' || path === '/owner/health') {
+        const account = this.accounts.find((a) => a.id === data.box)
         if (!account) return error('Mailbox not found.', 404)
-        if (path === '/owner/disable-read-sync' && this.kv.get<Attempt>('oauth')?.modifyBox === account.id)
-          this.kv.delete('oauth')
-        if (path === '/owner/unread-window')
-          return this.mail(account.id, 'unread-window', { mode: data.mode })
-        if (path !== '/owner/disconnect') return this.mail(account.id, path.split('/')[2])
+        if (path === '/owner/health') {
+          const devices = this.devices
+            .filter((d) => d.box === account.id && d.bound)
+            .map((d) => ({ user: d.user, device: d.bound }))
+          return this.mail(account.id, 'health', { devices })
+        }
+        if (path === '/owner/resync') return this.mail(account.id, 'resync')
+        if (this.kv.get<Attempt>('oauth')?.targetBox === account.id) this.kv.delete('oauth')
         // Stop accepting requests before deleting the grant and closing sockets.
         this.kv.put(
           'devices',
@@ -487,36 +470,6 @@ export class Access extends DurableObject<Env> {
         }
         this.kv.put('devices', [...list, d])
         return json({ user, password, email: box.email, created: d.created })
-      }
-      if (path === '/owner/scroll') {
-        const d = this.devices.find((x) => x.user === data.user && x.box === 'demo')
-        if (
-          !d?.bound ||
-          !['start', 'top', 'bottom', 'finish', 'paging', 'unpage', 'stop'].includes(data.mode)
-        )
-          return error('Choose a paired Test inbox login.', 400)
-        return this.mail('demo', 'scroll', { user: d.user, device: d.bound, mode: data.mode })
-      }
-      if (path === '/owner/pilot') {
-        const d = this.devices.find((x) => x.user === data.user && x.box === data.box)
-        if (!d?.bound || d.box === 'demo' || !this.accounts.some((x) => x.id === d.box))
-          return error('Select a paired Gmail login.', 400)
-        return this.mail(d.box, 'pilot', {
-          user: d.user,
-          device: d.bound,
-          mode: data.mode,
-          organize: data.organize,
-          inboxPushOnly: data.inboxPushOnly,
-          send: data.send,
-          drafts: data.drafts,
-          limit: data.limit,
-        })
-      }
-      if (path === '/owner/reload') {
-        const d = this.devices.find((x) => x.user === data.user)
-        if (!d?.bound || d.box === 'demo' || !this.accounts.some((x) => x.id === d.box))
-          return error('Choose a paired Gmail login.', 400)
-        return this.mail(d.box, 'reload', { device: d.bound })
       }
       if (path === '/owner/revoke') {
         const d = this.devices.find((x) => x.user === data.user)

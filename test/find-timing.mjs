@@ -3,7 +3,7 @@ import { page, encode, decode, get, sub } from '../src/codec.ts'
 import { A } from '../src/mail.ts'
 import { seal } from '../src/google.ts'
 import { findTimings, receivedHeader, timingKey } from '../src/find-timing.ts'
-import { resetViews } from '../src/pilot.ts'
+import { resetViews } from '../src/session.ts'
 
 const F = page(25)
 
@@ -123,7 +123,7 @@ export async function exerciseTiming({ Mailbox, kv: original, device, preview, v
         }),
       )
     ).json()
-    assert.deepEqual(report.timings, JSON.parse(JSON.stringify(findTimings(kv))))
+    assert.equal(report.timings, undefined)
     assert.doesNotMatch(JSON.stringify(kv.get(timingKey)), /private-|hiddenword|changedword/)
     assert.doesNotMatch(JSON.stringify(report), /private-|hiddenword|changedword|marker/)
     now += 70000
@@ -135,7 +135,7 @@ export async function exerciseTiming({ Mailbox, kv: original, device, preview, v
     now += 86400000
     assert.deepEqual(findTimings(kv), [])
     resetViews(kv)
-    assert.equal(kv.get(timingKey), undefined)
+    assert(kv.get(timingKey)) // Per-device reset preserves shared accounting.
     console.log('PASS Find queue timing, interleaved pages, private comparisons and expiry')
   } finally {
     release.resolve()

@@ -25,22 +25,14 @@ export type View = {
   updated: number
   generation: number
 }
-// Older previews used a second ID for the default Inbox. Keep those
-// bindings until the owner explicitly reloads that phone's Inbox.
-export type Settings = {
-  stableInbox?: boolean
-  inboxPushOnly?: boolean
+// Existing clients can still have the original p2 Inbox binding.
+export type DeviceSession = {
   device: string
-  user: string
   version: string
-  organize: boolean
-  send: 'off' | 'self' | 'on'
-  drafts: boolean
-  // Keep tracked drafts across unrelated changes to trial permissions.
-  draftVersion?: string
-  limit: number
+  stableInbox: boolean
+  legacy?: boolean
 }
-export const inboxFolder = (mode: Settings) => (mode.stableInbox ? '2' : 'p2')
+export const inboxFolder = (session: DeviceSession) => (session.stableInbox ? '2' : 'p2')
 export const Q = page(15)
 export const valid = (v: string) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(v)
 export const folderKey = (f: string) => 'view:' + f
@@ -85,22 +77,6 @@ export function activityFolder(f: Folder, context: string) {
         .toUpperCase()
     )
   return fixed.find((x) => x.label === f.label)?.name ?? 'Folder group'
-}
-export function labelNames(tree: Tree, context: string) {
-  const byId = new Map(tree.folders.map((f) => [f.id, f]))
-  const names: Record<string, string> = {}
-  for (const f of tree.folders) {
-    if (!f.id.startsWith('l')) continue
-    const path = [f.name]
-    let parent = byId.get(f.parent)
-    while (parent && path.length <= 16) {
-      path.unshift(parent.name)
-      parent = byId.get(parent.parent)
-    }
-    const code = activityFolder(f, context)
-    names[code] = code in names ? '' : path.join('/')
-  }
-  return names
 }
 // Use history to target only the folders implicated by an authenticated
 // event. Missing history, incomplete metadata or more pages trigger a

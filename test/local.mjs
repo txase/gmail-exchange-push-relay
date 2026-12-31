@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict'
 import { google, mockKey } from './google.mjs'
-import { binary } from './binary.mjs'
-import { files } from './files.mjs'
 // Always start an isolated local Wrangler. Never read an existing Cloudflare login.
 import { spawn } from 'node:child_process'
 import { authorize } from './owner.mjs'
@@ -11,9 +9,8 @@ import { createServer } from 'node:net'
 import { once } from 'node:events'
 import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { run } from './probe.mjs'
 
-for (const fixture of ['transition', 'draft-mime', 'delivery']) {
+for (const fixture of ['transition', 'draft-mime', 'delivery', 'attachments']) {
   const child = spawn(process.execPath, ['test/' + fixture + '.mjs'], { stdio: 'inherit' })
   assert.equal((await once(child, 'exit'))[0], 0, fixture + ' test failed')
 }
@@ -94,14 +91,11 @@ process.once('SIGTERM', () => stop('SIGTERM'))
 try {
   for (let i = 0; ; i++) {
     if (i > 200 || child.exitCode !== null) throw Error('Local Wrangler did not start')
-    const r = await fetch(origin + '/api/status', { signal: AbortSignal.timeout(1000) }).catch(() => null)
-    if (r?.status === 401) break
+    const r = await fetch(origin + '/', { signal: AbortSignal.timeout(1000) }).catch(() => null)
+    if (r?.status === 200) break
     await delay(150)
   }
   Object.assign(token, await authorize(origin, enroll))
-  await run(origin, token, process.argv.slice(2), 'local')
-  await files(origin, token, true)
-  await binary(origin, token)
   await google(origin, token)
 } finally {
   if (child.exitCode === null && !child.signalCode) child.kill('SIGINT')

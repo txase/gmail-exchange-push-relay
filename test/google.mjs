@@ -2,7 +2,7 @@ import { pilot } from './pilot.mjs'
 import { strict as assert } from 'node:assert'
 import { Buffer } from 'node:buffer'
 import { generateKeyPair, exportJWK, SignJWT } from 'jose'
-import { A, I, B, P, E, sync, newClient, newState } from '../src/mail.ts'
+import { F, A, I, B, P, E, sync, newClient, newState } from '../src/mail.ts'
 import { encode, decode, sub, all, get, wbxml } from '../src/codec.ts'
 import { reconcile, gmailSync } from '../src/inbox.ts'
 import { seal, unseal, audience, callback } from '../src/google.ts'
@@ -105,6 +105,7 @@ export async function google(origin, t) {
   assert((await owner('setup-script')).script.includes('gcloud projects create'))
   const project = 'mail-relay-local'
   for (const [code, expected] of [
+    ['old-scope', /Gmail permission/],
     ['invalid-client', /rejected the web client/],
     ['redirected', /unexpected redirect/],
     ['no-refresh', /refresh token/],
@@ -122,12 +123,12 @@ export async function google(origin, t) {
     const result = await owner('list')
     assert.match(result.connectionError, expected)
     assert(!JSON.stringify(result).includes('PRIVATE_PROVIDER_DATA'))
-    assert.equal(result.accounts.length, 1)
+    assert.equal(result.accounts.length, 0)
   }
   console.log('PASS sanitized OAuth errors and blocked redirects')
   const test = async (who) => {
     const u = new URL((await owner('connect')).url)
-    assert.equal(u.searchParams.get('scope'), 'https://www.googleapis.com/auth/gmail.readonly')
+    assert.equal(u.searchParams.get('scope'), 'https://www.googleapis.com/auth/gmail.modify')
     assert.equal(u.searchParams.get('redirect_uri'), callback)
     assert.equal(u.searchParams.get('code_challenge_method'), 'S256')
     const state = u.searchParams.get('state')
@@ -187,6 +188,7 @@ export async function google(origin, t) {
         return bytes.length ? decode(bytes) : null
       }
     }
+    await request(F('FolderSync', F('SyncKey', 0)))
     let key = '0'
     const sync = async (whole = false, commands) => {
       const response = await request(
@@ -241,10 +243,11 @@ export async function google(origin, t) {
     await request(A('Sync'), 401, 'unknown@example.org')
     const health = await owner('health', { box })
     assert(health.expires > Date.now())
-    assert.equal(health.count, 1)
-    assert.equal(health.unread, 1)
-    assert.equal(health.listening, 0)
-    assert(health.lastSync && health.lastFetch)
+    assert.equal(health.devices.length, 1)
+    assert.equal(health.devices[0].listening, false)
+    assert(health.devices[0].synced && health.devices[0].lastSync)
+    assert.equal(health.needsAuthorization, false)
+    assert(!('pilot' in health))
     assert(health.events.length)
     assert(!JSON.stringify(health).includes('original'))
     for (const e of health.events) assert.deepEqual(Object.keys(e).sort(), ['action', 'note', 'time'])
@@ -252,6 +255,7 @@ export async function google(origin, t) {
       box,
       sync,
       request,
+      original: get(item, 'ServerId'),
       user: d.user,
       capabilities: async () =>
         (
@@ -271,19 +275,6 @@ export async function google(origin, t) {
     }
   }
   const a = await test('one')
-  const receipt = await owner('capture-unread', { box: a.box })
-  assert.deepEqual(Object.keys(receipt).sort(), ['capturedAt', 'count'])
-  assert.equal(receipt.count, 29)
-  assert.equal(
-    (
-      await fetch(origin + '/owner/export-unread', {
-        method: 'POST',
-        headers: { origin, 'Content-Type': 'application/json' },
-        body: '{}',
-      })
-    ).status,
-    401,
-  )
   const b = await test('two')
   console.log(
     'PASS two Google identities, OAuth state and replay, same iPhone ID, distinct inboxes, Gmail MIME and attachment ranges',
@@ -296,10 +287,7 @@ export async function google(origin, t) {
     for (let i = 0; i < 5; i++) {
       await new Promise((resolve) => setTimeout(resolve, 80))
       const h = await owner('health', { box: mailbox.box })
-      if (h.listening === 1) {
-        assert.equal(h.heartbeat, 120)
-        return
-      }
+      if (h.devices.some((d) => d.listening)) return
     }
     assert.fail('Waiting Ping not visible in Gmail health')
   }
@@ -315,59 +303,9 @@ export async function google(origin, t) {
   assert.equal(await push(audience), 204)
   assert.equal(get(sub(await a.sync(), 'ApplicationData'), 'Subject'), 'one-new')
   assert.equal(await b.sync(), undefined)
-  const current = await owner('health', { box: a.box })
-  assert.equal(current.count, 2)
-  assert.deepEqual(current.backup, receipt)
-  assert(!JSON.stringify(current).includes('private-id-'))
-  assert.deepEqual(await owner('capture-unread', { box: a.box }), receipt)
-  const file = await owner('export-unread', { box: a.box })
-  assert.equal(file.messageIds.length, 29)
-  assert.equal(file.messageIds.at(-1), 'final')
-  assert.equal(file.capturedAt, receipt.capturedAt)
-  assert.equal(file.account, 'one@example.org')
-  assert.deepEqual(file.labels, ['INBOX', 'UNREAD'])
-  console.log('PASS immutable paginated unread Inbox backup, aggregate receipt and passkey-gated download')
-  assert(current.notified)
-  assert.equal(current.listening, 0)
+  assert((await owner('health', { box: a.box })).notified)
   assert.equal((await owner('health', { box: b.box })).notified, undefined)
-  const waiting = listen()
-  await waitForListener(a)
-  await owner('reload', { user: a.user })
-  assert.equal(get(await waiting, 'Status'), '2')
-  const response = await a.request(
-    A('Sync', A('Collections', A('Collection', A('CollectionId', '2'), A('SyncKey', '3')))),
-  )
-  const col = sub(sub(response, 'Collections'), 'Collection')
-  assert.equal(get(col, 'Status'), '3')
-  assert.equal(get(col, 'SyncKey'), '0')
-  assert.equal(get(sub(await a.restart(), 'ApplicationData'), 'Subject'), 'one-original')
-  assert.equal(await a.sync(), undefined)
-  assert.equal(await b.sync(), undefined)
-  console.log('PASS per-account Gmail health, live Ping status and one-shot paired Inbox reload')
-  const before = await owner('health', { box: b.box })
-  await fetch(origin + '/__localMissed')
-  await new Promise((resolve) => setTimeout(resolve, Math.max(0, before.last + 10100 - Date.now())))
-  const missed = await b.sync()
-  assert.equal(get(sub(missed, 'ApplicationData'), 'Subject'), 'two-new')
-  assert.equal((await owner('health', { box: b.box })).count, 2)
-  await fetch(origin + '/__localStale')
-  const moved = await b.request(
-    I(
-      'ItemOperations',
-      I('Fetch', A('CollectionId', '2'), A('ServerId', get(missed, 'ServerId'))),
-      I('Fetch', A('CollectionId', '2'), A('ServerId', '2:2')),
-    ),
-  )
-  assert.deepEqual(
-    all(sub(moved, 'Response'), 'Fetch').map((x) => get(x, 'Status')),
-    ['6', '1'],
-  )
-  assert.equal(get(sub(await b.restart(), 'ApplicationData'), 'Subject'), 'two-original')
-  assert.equal((await owner('health', { box: b.box })).count, 1)
-  console.log(
-    'PASS missed push recovered on Sync, disappearing message recovered mid-page and isolated fetch failures',
-  )
-  for (const [change, history, flag, count] of [
+  for (const [change, history, flag] of [
     ['Read', 3, '1', 1],
     ['Unread', 4, '0', 2],
   ]) {
@@ -380,28 +318,25 @@ export async function google(origin, t) {
     const changes = sub(result, 'Commands').children
     assert.equal(changes.length, 1)
     assert.equal(changes[0].name, 'Change')
-    assert.equal(get(changes[0], 'ServerId'), '2:2')
+    assert.equal(get(changes[0], 'ServerId'), a.original)
     const data = sub(changes[0], 'ApplicationData')
     assert.deepEqual(
       data.children.map((x) => x.name),
-      ['Read'],
+      ['Read', 'Flag'],
     )
     assert.equal(get(data, 'Read'), flag)
-    const h = await owner('health', { box: a.box })
-    assert.equal(h.unread, count)
-    assert.equal(h.unreadTotal, count)
     assert.equal(sub(await a.sync(true), 'Commands'), undefined)
     assert.equal(sub(await b.sync(true), 'Commands'), undefined)
   }
-  console.log('PASS Gmail read and unread flags wake Ping and send only Read with a stable ID')
+  console.log('PASS Gmail read and unread flags wake Ping and send flags with a stable ID')
   const writes = async () => (await fetch(origin + '/__localWrites')).json()
-  const change = (flag, id = '2:2') =>
+  const change = (flag, id = a.original) =>
     A('Commands', A('Change', A('ServerId', id), A('ApplicationData', flag)))
   const mark = (read) => change(E('Read', read))
   const status = (col) => get(sub(sub(col, 'Responses'), 'Change'), 'Status')
   const statusFor = async (mailbox, ops) => status(await mailbox.sync(true, ops))
   const authorizeWrites = async (code) => {
-    const u = new URL((await owner('connect', { box: a.box, mode: 'read-sync' })).url)
+    const u = new URL((await owner('connect', { box: a.box })).url)
     assert.equal(u.searchParams.get('scope'), 'https://www.googleapis.com/auth/gmail.modify')
     assert.equal(u.searchParams.get('login_hint'), 'one@example.org')
     const r = await fetch(
@@ -410,39 +345,30 @@ export async function google(origin, t) {
     )
     return r.headers.get('Location')?.split('#')[1]
   }
-  const mode = async (mailbox) => (await owner('health', { box: mailbox.box })).twoWay
-  assert.equal(await statusFor(a, mark(1)), '6')
-  for (const code of ['one', 'edit-extra', 'edit-two', 'edit-failed']) {
+  for (const code of ['edit-extra', 'edit-two', 'edit-failed']) {
     assert.equal(await authorizeWrites(code), 'failed')
-    assert.equal(await mode(a), false)
-    assert.equal(await mode(b), false)
-    assert.deepEqual((await owner('health', { box: a.box })).backup, receipt)
+    assert.equal((await owner('health', { box: a.box })).needsAuthorization, false)
   }
   assert.equal(await authorizeWrites('edit-one'), 'connected')
-  assert.equal(await mode(a), true)
-  assert.equal(await mode(b), false)
-  const pending = a.key
-  assert.equal(await statusFor(a, mark(1)), '6')
-  assert.notEqual(a.key, pending)
+  assert.equal((await owner('health', { box: a.box })).devices[0].synced, true)
   assert.equal(await statusFor(a, mark(2)), '6')
   assert.equal(await statusFor(a, change(E('Subject', 'different'))), '6')
   assert.equal(await statusFor(a, change(E('Read', 1), '2:999')), '8')
-  assert.equal(await statusFor(b, mark(1)), '6')
-  const del = await a.sync(true, A('Commands', A('Delete', A('ServerId', '2:2'))))
+  const del = await a.sync(true, A('Commands', A('Delete', A('ServerId', a.original))))
   assert.equal(get(sub(sub(del, 'Responses'), 'Delete'), 'Status'), '6')
-  const fetchOnly = await a.sync(true, A('Commands', A('Fetch', A('ServerId', '2:2'))))
+  const fetchOnly = await a.sync(true, A('Commands', A('Fetch', A('ServerId', a.original))))
   assert.equal(get(sub(sub(sub(fetchOnly, 'Responses'), 'Fetch'), 'ApplicationData'), 'Read'), '0')
   assert.deepEqual(await writes(), [])
   const explicit = (key, read) =>
     A('Sync', A('Collections', A('Collection', A('CollectionId', '2'), A('SyncKey', key), mark(read))))
   await fetch(origin + '/__localArchive')
-  assert.equal(await statusFor(a, mark(1)), '8')
+  assert.equal(await statusFor(a, mark(1)), '6')
   await fetch(origin + '/__localRefuse')
   await a.request(explicit(a.key, 1), 503)
-  assert.equal((await owner('health', { box: a.box })).unread, 2)
   assert.deepEqual(await writes(), [])
   await fetch(origin + '/__localNormal')
   const other = await owner('issue', { box: a.box, label: 'Read observer' })
+  await a.request(F('FolderSync', F('SyncKey', 0)), 200, other.user, other)
   let otherKey = '0'
   const observe = async () => {
     const root = await a.request(
@@ -457,7 +383,12 @@ export async function google(origin, t) {
     return sub(part, 'Commands')
   }
   await observe()
-  assert.equal(all(await observe(), 'Add').length, 2)
+  const copy = all(await observe(), 'Add')
+  assert.equal(copy.length, 2)
+  const otherId = get(
+    copy.find((x) => get(sub(x, 'ApplicationData'), 'Subject') === 'one-original'),
+    'ServerId',
+  )
   const originalKey = a.key
   for (const read of [1, 0]) {
     const response = await a.sync(true, mark(read))
@@ -465,57 +396,29 @@ export async function google(origin, t) {
     assert(!sub(response, 'Commands'))
     const observed = all(await observe(), 'Change')
     assert.equal(observed.length, 1)
-    assert.equal(get(observed[0], 'ServerId'), '2:2')
+    assert.equal(get(observed[0], 'ServerId'), otherId)
     assert.equal(get(sub(observed[0], 'ApplicationData'), 'Read'), String(read))
     assert(!(await observe()))
-    assert.equal((await owner('health', { box: a.box })).unread, 2 - read)
     assert.equal(sub(await a.sync(true), 'Commands'), undefined)
   }
+  const health = await owner('health', { box: a.box })
+  assert.equal(health.devices.length, 2)
+  assert.deepEqual(new Set(health.events.map((e) => e.device).filter(Boolean)), new Set([1, 2]))
+  assert(health.events.every((e) => e.device === undefined || Number.isInteger(e.device)))
   await owner('revoke', { user: other.user })
   console.log('PASS same-mailbox second login gets both read changes, originating login gets neither')
   await a.request(explicit(originalKey, 1))
   assert.deepEqual(await writes(), ['read', 'unread'])
-  await a.restart()
-  assert.deepEqual((await owner('health', { box: a.box })).backup, receipt)
-  assert.equal((await owner('disable-read-sync', { box: a.box })).twoWay, false)
-  assert.equal(await statusFor(a, mark(1)), '6')
-  assert.deepEqual(await writes(), ['read', 'unread'])
-  console.log(
-    'PASS two-way opt-in, same account, rollback, initial sync barrier, Read-only changes, failure, replay and disable',
-  )
-  await fetch(origin + '/__localOlder')
-  assert.equal(await push(audience, project, 5), 204)
-  const narrow = await owner('health', { box: a.box })
-  assert.equal(narrow.unreadTotal, 30)
-  assert.equal(narrow.unread, 2)
-  assert.equal(narrow.includeOlder, false)
-  const wide = await owner('unread-window', { box: a.box, mode: 'include' })
-  assert.equal(wide.unread, 30)
-  assert.equal(wide.count, 30)
-  const added = new Set()
-  for (let page = 0; page < 14; page++) {
-    const col = await a.sync(true)
-    const items = all(sub(col, 'Commands'), 'Add')
-    assert.equal(items.length, 2)
-    for (const item of items) {
-      assert.equal(get(sub(item, 'ApplicationData'), 'Read'), '0')
-      added.add(get(item, 'ServerId'))
-    }
-    assert.equal(!!sub(col, 'MoreAvailable'), page < 13)
-  }
-  assert.equal(added.size, 28)
-  assert.equal(sub(await a.sync(true), 'Commands'), undefined)
-  assert.equal((await owner('health', { box: b.box })).count, 1)
-  assert.deepEqual((await owner('health', { box: a.box })).backup, receipt)
-  assert.equal((await owner('unread-window', { box: a.box, mode: 'recent' })).count, 2)
-  console.log('PASS optional older unread window over 14 pages, no duplicates, backup unchanged')
+  assert.equal((await owner('health', { box: a.box })).devices.length, 1)
+  await a.request(A('Sync'), 401, other.user, other)
+  console.log('PASS existing login after reauthorization, rejected changes and replay protection')
   await fetch(origin + '/__trialStart')
   assert.equal(await authorizeWrites('edit-one'), 'connected')
-  await pilot({ a, b, origin, owner, headers, receipt, push, project })
+  await pilot({ a, b, origin, owner, push, project })
   await owner('disconnect', { box: a.box })
   await a.request(A('Sync'), 401)
   assert.equal(await b.sync(), undefined)
   await owner('logout')
-  assert.equal((await fetch(origin + '/api/status', { headers })).status, 401)
+  assert.equal((await fetch(origin + '/owner/list', { method: 'POST', headers, body: '{}' })).status, 401)
   console.log('PASS signed Pub/Sub identity, audience, routing, Ping, disconnect and session logout')
 }

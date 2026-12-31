@@ -225,29 +225,8 @@
       .intro {
         margin: 36px 0 25px;
       }
-      .grid {
-        display: grid;
-        grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-        gap: 22px;
-        align-items: start;
-      }
-      .stack {
-        display: grid;
-        gap: 22px;
-        min-width: 0;
-      }
       .pad {
         padding: 23px 25px;
-      }
-      .heading {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-      .heading svg {
-        color: var(--accent);
-        width: 21px;
-        height: 21px;
       }
       label {
         display: block;
@@ -277,14 +256,6 @@
         line-height: 1.55;
         min-height: 110px;
       }
-      .fields {
-        display: grid;
-        grid-template-columns: 1.15fr 1fr;
-        gap: 16px;
-      }
-      .fields > div {
-        min-width: 0;
-      }
       label svg {
         width: 15px;
         height: 15px;
@@ -292,15 +263,6 @@
         color: var(--muted);
         vertical-align: -3px;
       }
-      .send {
-        border-top: 1px solid var(--line);
-        background: #fafbfe;
-        padding: 16px 25px;
-      }
-      .send button {
-        min-width: 146px;
-      }
-      .tag,
       .badge {
         display: inline-flex;
         align-items: center;
@@ -317,8 +279,7 @@
         color: #52627f;
         background: #edf1f8;
       }
-      .badge:before,
-      .dot {
+      .badge:before {
         content: '';
         display: inline-block;
         border-radius: 50%;
@@ -334,10 +295,6 @@
       .badge.on:before {
         box-shadow: 0 0 0 3px #1493681c;
       }
-      #context {
-        font-size: 14px;
-        margin: 12px 0 0;
-      }
       .hint {
         margin: 14px 0 0;
         border-radius: 10px;
@@ -346,17 +303,6 @@
         color: #55538f;
         font-size: 13px;
         overflow-wrap: anywhere;
-      }
-      #scheduled {
-        margin-top: 0;
-        margin-bottom: 18px;
-        background: #edeaff;
-        border: 1px solid #ded8ff;
-        color: #3c359f;
-      }
-      .listhead {
-        padding: 19px 24px 16px;
-        border-bottom: 1px solid var(--line);
       }
       .log {
         max-height: 374px;
@@ -407,18 +353,6 @@
       .mark.good {
         color: var(--green);
         background: #e8f8f3;
-      }
-      .empty {
-        padding: 25px;
-        color: var(--muted);
-        font-size: 14px;
-        text-align: center;
-      }
-      footer {
-        text-align: center;
-        margin: 30px 0 36px;
-        color: var(--muted);
-        font-size: 13px;
       }
       dialog {
         padding: 26px;
@@ -473,9 +407,6 @@
         background: #a43241;
       }
       @media (max-width: 800px) {
-        .grid {
-          grid-template-columns: 1fr;
-        }
         .wrap {
           max-width: 630px;
           padding: 0 16px;
@@ -489,22 +420,14 @@
         .pad {
           padding: 20px;
         }
-        .send {
-          padding: 15px 20px;
-        }
         .wide {
           display: none;
-        }
-        .stack,
-        .grid {
-          gap: 16px;
         }
         input,
         textarea,
         select {
           font-size: 16px;
         }
-        .listhead,
         .item {
           padding-left: 20px;
           padding-right: 20px;
@@ -522,9 +445,6 @@
           height: 32px;
           width: 32px;
         }
-        .tag {
-          font-size: 11px;
-        }
       }
       @media (max-width: 480px) {
         #login {
@@ -532,16 +452,6 @@
         }
         #login .card {
           padding: 24px;
-        }
-        .fields {
-          grid-template-columns: 1fr;
-          gap: 0;
-        }
-        .send button {
-          width: 100%;
-        }
-        .send .small {
-          display: none;
         }
         h2 {
           font-size: 17px;
@@ -644,78 +554,6 @@
         align-items: center;
         font-size: 14px;
       }
-      .mail-account .counts {
-        margin-bottom: 12px;
-        line-height: 1.5;
-      }
-      .read-mode {
-        margin: 16px 0 6px;
-        padding: 14px;
-        border-radius: 12px;
-        background: var(--soft);
-      }
-      .read-mode strong {
-        font-size: 15px;
-      }
-      .read-mode p {
-        line-height: 1.45;
-        margin: 6px 0 12px;
-      }
-      .read-mode a {
-        color: var(--accent);
-      }
-      .trial {
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        margin: 14px 0;
-        padding: 14px;
-      }
-      .trial .push-mode {
-        padding: 12px;
-        margin: 12px 0;
-        border-radius: 10px;
-        background: var(--soft);
-      }
-      .trial .push-mode button {
-        width: 100%;
-      }
-      .trial input[type='checkbox'] {
-        width: 18px;
-        height: 18px;
-        min-height: 18px;
-        accent-color: var(--accent);
-        margin: 0 8px 0 0;
-      }
-      .trial label {
-        display: block;
-        margin: 10px 0;
-        line-height: 1.45;
-      }
-      .trial select {
-        display: block;
-        margin: 5px 0;
-        width: 100%;
-        max-width: 100%;
-        min-width: 0;
-      }
-      .trial .small {
-        margin: 8px 0 12px;
-        line-height: 1.5;
-      }
-      .trial button {
-        white-space: normal;
-      }
-      .recovery {
-        border-top: 1px solid var(--line);
-        padding-top: 12px;
-      }
-      .recovery button {
-        margin-top: 10px;
-      }
-      .activity-actions {
-        margin: 12px 0;
-        align-items: center;
-      }
       .mail-account .log {
         max-height: 320px;
         overflow-y: auto;
@@ -784,42 +622,6 @@
         cursor: pointer;
         font-weight: 650;
         padding: 7px 0;
-      }
-      #scroll-test {
-        scroll-margin-top: 90px;
-      }
-      #scroll-test .spread {
-        flex-wrap: wrap;
-      }
-      .scroll-stats {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-        gap: 8px;
-        margin: 16px 0 10px;
-      }
-      .scroll-stats div {
-        background: var(--soft);
-        border-radius: 12px;
-        padding: 12px;
-        font-size: 12px;
-        color: var(--muted);
-      }
-      .scroll-stats strong {
-        display: block;
-        font-variant-numeric: tabular-nums;
-        font-size: 21px;
-        color: var(--ink);
-      }
-      #scroll-test pre {
-        word-break: normal;
-        overflow-wrap: anywhere;
-        user-select: text;
-      }
-      #scroll-test ol {
-        padding-inline-start: 21px;
-      }
-      #scroll-test .rowform label {
-        max-width: 100%;
       }
       .panel details {
         margin: 10px 0;
@@ -939,8 +741,7 @@
       #task #audience {
         margin-top: 9px;
       }
-      #task .panel a,
-      .read-mode a {
+      #task .panel a {
         color: var(--accent);
         font-weight: 620;
         text-underline-offset: 3px;
@@ -1034,7 +835,6 @@
         padding-top: 12px;
       }
       #configure summary,
-      #experiments > summary,
       .group > summary {
         color: var(--muted);
         font-weight: 600;
@@ -1211,21 +1011,26 @@
       .group > details {
         margin-top: 12px;
       }
-      .group .read-mode,
-      .group .trial {
-        margin: 0 0 12px;
-      }
-      .group .trial {
-        padding: 16px;
-      }
-      .group .mail-actions,
-      .group .recovery {
+      .group .mail-actions {
         margin-top: 12px;
       }
-      .group .recovery {
-        display: grid;
-        gap: 10px;
-        justify-items: start;
+      .mail-account .warning {
+        color: #9d4115;
+      }
+      .mail-account .remedy {
+        margin: 0 0 16px;
+      }
+      .mail-account .mail-links {
+        margin-bottom: 12px;
+      }
+      .mail-account .log {
+        margin-top: 10px;
+      }
+      .mail-account textarea {
+        width: 100%;
+      }
+      .mail-account .address > div {
+        min-width: 0;
       }
       .danger {
         color: #ae3a32;
@@ -1256,14 +1061,6 @@
       }
       #devices .mail-actions button:last-child {
         color: #99382f;
-      }
-      #experiments {
-        border-top: 1px solid var(--line);
-        padding-top: 18px;
-        margin-top: 24px;
-      }
-      #experiments > summary {
-        font-size: 13px;
       }
       #check-device {
         padding: 18px 0 0;
@@ -1491,7 +1288,7 @@
           </div>
           <div class="row">
             <button id="setup">
-              <svg><use href="#phone" /></svg>Setup guide</button
+              <svg><use href="#phone" /></svg>Exchange setup</button
             ><button class="bare" id="logout" title="Sign out" aria-label="Sign out">
               <svg><use href="#signout" /></svg>
             </button>
@@ -1636,8 +1433,7 @@
                     </li>
                     <li>
                       Choose <b>External</b>. Under <b>Audience</b>, add your Gmail addresses as test users.
-                      Under <b>Data Access</b>, add
-                      <code>https://www.googleapis.com/auth/gmail.readonly</code>.
+                      Under <b>Data Access</b>, add <code>https://www.googleapis.com/auth/gmail.modify</code>.
                     </li>
                     <li>
                       Under <b>Clients</b>, create a <b>Web application</b>. Paste the URI below into
@@ -1692,8 +1488,8 @@
               <h2>Connect your Gmail account</h2>
               <p id="connection-project"></p>
               <p>
-                Sign in at Google and allow read-only access to email and attachments. Sending and changes to
-                Gmail stay off until you enable them.
+                Authorize Mail Relay to read, organize, draft and send email. Each device you connect can use
+                these features immediately. Use a relay you trust.
               </p>
               <p class="small">
                 For a Personal project, use its creator’s account. For External, choose an address listed
@@ -1706,7 +1502,7 @@
           </div>
         </div>
         <details id="account-tools" hidden>
-          <summary>Mailbox settings and troubleshooting</summary>
+          <summary>Gmail status and troubleshooting</summary>
         </details>
         <div id="mail-home"></div>
         <div id="overview">
@@ -1756,231 +1552,11 @@
             </div>
           </section>
         </div>
-        <details id="experiments">
-          <summary>Optional tests · Test inbox and paging</summary>
-          <p>These tools use a separate test mailbox. They never send mail to Gmail.</p>
-          <section id="scroll-test" class="card pad panel">
-            <div class="spread">
-              <h2>Scroll test</h2>
-              <span class="badge" id="scroll-state">Test inbox</span>
-            </div>
-            <div id="scroll-empty" hidden>
-              <p>
-                Pair a Test inbox login first. If you already added it, open its Inbox on your phone, then
-                refresh this page.
-              </p>
-              <button id="scroll-setup">Set up Test inbox</button>
-            </div>
-            <div id="scroll-launch" hidden>
-              <p>
-                Check how Apple Mail loads older messages. This adds a separate read-only folder with 120
-                numbered messages to the selected Test inbox login. Gmail is unaffected.
-              </p>
-              <p class="small">
-                For all 120, set Mail Days to Sync to 1 Week or longer on this test account if that option is
-                available.
-              </p>
-              <div class="rowform">
-                <label>Paired test phone<select id="scroll-phone"></select></label>
-                <button class="solid" id="scroll-start">Start scroll test</button>
-              </div>
-            </div>
-            <div id="scroll-live" hidden>
-              <section class="hint" id="paging" hidden>
-                <h3>Paging Test</h3>
-                <div id="paging-setup">
-                  <p>
-                    Try loading older mail in a separate synthetic folder. Keep Mail Days to Sync at
-                    <b>3 Days</b>. The first 36 items are visible immediately. Each matching pair of requests
-                    can add 12, up to 72.
-                  </p>
-                  <button class="solid" id="paging-start">Start paging test</button>
-                </div>
-                <div id="paging-active" hidden>
-                  <p role="status" id="paging-status"></p>
-                  <ol>
-                    <li>
-                      In the test Exchange account, open <b>Paging Test</b>. If missing, refresh its Inbox and
-                      check the mailbox list again. Turn off the Unread filter.
-                    </li>
-                    <li>
-                      When the list appears, wait 20 seconds without touching it. Pull down once at the top,
-                      wait five seconds, then scroll slowly until you see the last number. Expect
-                      <b>036</b> before pulling up.
-                    </li>
-                    <li>
-                      Pull up past the end once. Wait five seconds, scroll to the new bottom and note the last
-                      number. Repeat twice. Look for <b>048 → 060 → 072</b>.
-                    </li>
-                    <li>
-                      Return here. Refresh and copy the paging results. Include the numbers you actually saw.
-                    </li>
-                  </ol>
-                  <p class="small">
-                    The experiment runs for five minutes after the initial load. Background activity can also
-                    generate pairs. Your other test folder stays intact.
-                  </p>
-                  <div class="mail-actions">
-                    <button class="solid" id="paging-read">Refresh paging results</button>
-                    <button id="paging-copy">Copy paging results</button>
-                    <button class="bare" id="paging-stop">End paging test</button>
-                  </div>
-                  <details id="paging-details">
-                    <summary>Paging timeline</summary>
-                    <pre id="paging-report"></pre>
-                  </details>
-                </div>
-              </section>
-              <div id="scroll-original">
-                <p id="scroll-status" role="status"></p>
-                <div id="comparison" class="hint" hidden>
-                  <h3>Compare refreshes</h3>
-                  <p id="round-note" role="status"></p>
-                  <div class="mail-actions">
-                    <button id="round-top" class="solid">Record top pulls</button>
-                    <button id="round-bottom" class="solid" hidden>Record bottom pulls</button>
-                    <button id="round-finish" class="solid" hidden>Finish comparison</button>
-                    <button id="round-copy" class="solid" hidden>Copy comparison</button>
-                  </div>
-                  <details id="round-details" hidden>
-                    <summary>Comparison report</summary>
-                    <pre id="round-report"></pre>
-                  </details>
-                </div>
-                <ol id="scroll-steps">
-                  <li>
-                    In Mail, open <b>Mailboxes → your test account → Scroll Test</b>. Refresh its Inbox if the
-                    folder is missing.
-                  </li>
-                  <li>
-                    Once numbers appear, keep the screen awake and the list untouched for <b>60 seconds</b>.
-                    Leave messages closed.
-                  </li>
-                  <li>
-                    Scroll to the oldest message. Pause 15 seconds, scroll to the end again and note the
-                    highest number you see.
-                  </li>
-                  <li>
-                    Return here and tap <b>Refresh results</b>, then <b>Copy results</b>. Include your highest
-                    number separately.
-                  </li>
-                </ol>
-                <div class="scroll-stats">
-                  <div><strong id="scroll-minute">–</strong>First 60 seconds</div>
-                  <div><strong id="scroll-high">–</strong>Furthest sent</div>
-                  <div><strong id="scroll-bodies">–</strong>Body fetches</div>
-                </div>
-                <p class="small">
-                  Counts show server replies. Timing starts on the first page, which Mail may request before
-                  you open the folder. The relay cannot see your gestures.
-                </p>
-                <div class="mail-actions">
-                  <button class="solid" id="scroll-read">Refresh results</button>
-                  <button id="scroll-copy">Copy results</button>
-                  <button class="bare" id="scroll-stop">End test</button>
-                </div>
-                <details id="scroll-details">
-                  <summary>Request timeline</summary>
-                  <pre id="scroll-report"></pre>
-                </details>
-              </div>
-            </div>
-          </section>
-          <div id="scheduled" hidden class="spread hint">
-            <div id="job"></div>
-            <button id="cancel">Cancel</button>
-          </div>
-          <div class="grid">
-            <div class="stack">
-              <form class="card" id="composer">
-                <div class="pad">
-                  <h2 class="heading">
-                    <svg><use href="#write" /></svg>New test message
-                  </h2>
-                  <label for="subject">Subject</label
-                  ><input id="subject" required maxlength="100" value="Mail Relay attachment test" />
-                  <label for="body">Message</label
-                  ><textarea id="body" rows="4" maxlength="1200">
-Open the attached PDF in Mail. Look for three colored dots and the code RELAY-314.</textarea
-                  >
-                  <div class="fields">
-                    <div>
-                      <label for="file"
-                        ><svg><use href="#clip" /></svg>Attachment</label
-                      ><select id="file">
-                        <option value="none">None</option>
-                        <option value="pdf" selected>PDF · 2.6 KiB</option>
-                        <option value="txt">Text file · 1 KiB</option>
-                        <option value="small">Binary · 1 MiB</option>
-                        <option value="large">Binary · 10 MiB</option>
-                        <option value="stress">Binary · 25 MiB</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label for="delay"
-                        ><svg><use href="#time" /></svg>Delivery</label
-                      ><select id="delay">
-                        <option value="0">Right away</option>
-                        <option value="30" selected>In 30 seconds</option>
-                        <option value="90">In 90 seconds</option>
-                        <option value="600">In 10 minutes</option>
-                        <option value="1200">In 20 minutes</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-                <div class="spread send">
-                  <span class="small">Only this test inbox receives mail.</span
-                  ><button class="solid">
-                    <svg><use href="#plane" /></svg><span id="submitlabel">Schedule test</span>
-                  </button>
-                </div>
-              </form>
-              <section class="card">
-                <div class="spread listhead">
-                  <h2 class="heading">
-                    <svg><use href="#mail" /></svg>Test inbox
-                  </h2>
-                  <span id="count" class="small"></span>
-                </div>
-                <div class="log" id="messages"></div>
-              </section>
-            </div>
-            <div class="stack">
-              <section class="card pad">
-                <div class="spread">
-                  <h2 class="heading">
-                    <svg><use href="#phone" /></svg>Test push status
-                  </h2>
-                  <span class="badge" id="badge">Idle</span>
-                </div>
-                <p id="context"></p>
-                <div class="hint">
-                  Schedule a test, then lock your iPhone. Refresh after the notification to check for a Ping
-                  followed by Sync.
-                </div>
-              </section>
-              <section class="card">
-                <div class="spread listhead">
-                  <h2 class="heading">
-                    <svg><use href="#pulse" /></svg>Test activity
-                  </h2>
-                  <small id="updated"></small>
-                </div>
-                <div class="log" id="events"></div>
-              </section>
-              <p class="small">
-                Activity refreshes on demand so the mailbox can hibernate between requests. Times use your
-                local clock.
-              </p>
-            </div>
-          </div>
-        </details>
       </main>
     </div>
     <dialog id="instructions" aria-labelledby="setupTitle">
       <div class="spread">
-        <h2 id="setupTitle">Connect Apple Mail</h2>
+        <h2 id="setupTitle">Connect your mail app</h2>
         <button class="bare" id="close" aria-label="Close">✕</button>
       </div>
       <p id="login-help">
@@ -2010,10 +1586,12 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
       </dl>
       <ol>
         <li>
-          On iPhone, open <b>Settings → Apps → Mail → Mail Accounts → Add Account → Microsoft Exchange</b>.
+          Choose Exchange ActiveSync in your mail app. On iPhone, open
+          <b>Settings → Apps → Mail → Mail Accounts → Add Account → Microsoft Exchange</b>.
         </li>
         <li>
-          Choose <b>Configure Manually</b>. Use the login above, keep SSL on and enable only <b>Mail</b>.
+          Choose <b>Configure Manually</b>. Use your device username and app password, keep SSL on and enable
+          only <b>Mail</b>.
         </li>
         <li>
           Open the Inbox once. In <b>Settings → Apps → Mail → Notifications → Customize Notifications</b>,
@@ -2021,8 +1599,8 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         </li>
       </ol>
       <div class="hint">
-        Keep the password private. Sending is off by default. Cancel if prompted to install a profile or
-        accept device management.
+        Keep this password private. It allows reading, changing and sending mail. Cancel if prompted to
+        install a profile or accept device management.
       </div>
       <div id="dialog-check"></div>
     </dialog>
@@ -2083,19 +1661,11 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         clearLogin()
         $('instructions').close()
         $('app').hidden = true
-        $('experiments').open = false
         $('login').hidden = false
         $('devices').replaceChildren()
         $('box').replaceChildren()
         $('gmail-ready').textContent = ''
-        $('scroll-phone').replaceChildren()
-        $('scroll-status').textContent = ''
-        scrollResults(null)
-        $('messages').replaceChildren()
-        $('events').replaceChildren()
-        $('composer').reset()
         $('issue').reset()
-        updateButton()
       }
       async function owner(path, data = {}) {
         const r = await fetch('/owner/' + path, {
@@ -2185,18 +1755,33 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         )
         const current = $('box').value
         $('box').replaceChildren(
-          ...r.accounts.map((a) => new Option(a.id === 'demo' ? 'Test inbox' : a.email, a.id)),
+          ...r.accounts.map((a) => {
+            const option = new Option(a.email, a.id)
+            const h = a.health
+            option.disabled = !!h?.needsAuthorization
+            option.dataset.status = !h
+              ? 'Could not check Gmail. Refresh to try again.'
+              : h.needsAuthorization
+                ? 'Reconnect Gmail to continue.'
+                : h.failed
+                  ? 'Could not reach Gmail. Check the connection below.'
+                  : !r.push
+                    ? '✓ Gmail connected · Checks every 15 minutes'
+                    : h.expires > Date.now()
+                      ? '✓ Gmail connected · Watch active'
+                      : 'Gmail connected · Waiting for push'
+            if (!h || h.failed || h.needsAuthorization || (r.push && !(h.expires > Date.now())))
+              option.dataset.problem = 'yes'
+            return option
+          }),
         )
-        if (r.accounts.some((a) => a.id === current)) $('box').value = current
-        else if (r.accounts.length > 1) $('box').value = r.accounts[1].id
-        showLoginOptions()
+        const choice =
+          r.accounts.find((a) => a.id === current && !a.health?.needsAuthorization) ??
+          r.accounts.find((a) => !a.health?.needsAuthorization)
+        if (choice) $('box').value = choice.id
+        $('device-help').textContent =
+          'Create a separate Exchange login for each device and mailbox. The password appears once. Sign in within 15 minutes.'
         $('devices').replaceChildren()
-        const lastTestPhone = $('scroll-phone').value
-        const testPhones = r.devices.filter((d) => d.box === 'demo' && d.state === 'Connected')
-        $('scroll-phone').replaceChildren(
-          ...testPhones.map((d) => new Option(d.label + ' · ' + d.user, d.user)),
-        )
-        if (testPhones.some((d) => d.user === lastTestPhone)) $('scroll-phone').value = lastTestPhone
         for (const d of r.devices) {
           const row = document.createElement('div'),
             description = document.createElement('div'),
@@ -2204,12 +1789,20 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
             button = document.createElement('button')
           row.className = 'device'
           description.textContent = d.label
-          small.textContent =
-            r.accounts.find((a) => a.id === d.box)?.email +
-            ' · ' +
-            d.user +
-            ' · ' +
-            (d.state === 'Connected' ? 'Paired' : d.state)
+          const account = r.accounts.find((a) => a.id === d.box)
+          const h = account?.health?.devices.find((x) => x.user === d.user)
+          const status = account?.health?.needsAuthorization
+            ? 'Reconnect Gmail'
+            : !h
+              ? d.state
+              : !h.synced
+                ? 'Waiting for Inbox sync'
+                : h.listening
+                  ? 'Listening'
+                  : 'Paired'
+          small.textContent = [account?.email, status, h?.lastSync && 'Last sync ' + dateTime(h.lastSync)]
+            .filter(Boolean)
+            .join(' · ')
           description.append(small)
           button.textContent = 'Revoke'
           button.onclick = async () => {
@@ -2224,38 +1817,11 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
           }
           const actions = document.createElement('div')
           actions.className = 'mail-actions'
-          if (d.box !== 'demo' && d.state === 'Connected') {
-            const reload = document.createElement('button')
-            reload.textContent = 'Reload Inbox'
-            reload.onclick = async () => {
-              if (
-                !confirm(
-                  'Ask Mail on ' +
-                    d.label +
-                    ' (' +
-                    d.user +
-                    ') to rebuild this Exchange Inbox from the synced messages? Local changes may be lost. Gmail will stay unchanged.',
-                )
-              )
-                return
-              reload.disabled = true
-              try {
-                await owner('reload', { user: d.user })
-                await refresh()
-                toast('Reload requested. Open this Inbox in Mail and pull down once.')
-              } catch (e) {
-                toast(e.message, true)
-              } finally {
-                reload.disabled = false
-              }
-            }
-            actions.append(reload)
-          }
-          if (d.box !== 'demo' && d.state !== 'Expired') {
+          if (d.state !== 'Expired' && !account?.health?.needsAuthorization) {
             const check = document.createElement('button')
             check.textContent = d.state === 'Connected' ? 'Check push' : 'Check setup'
             check.onclick = () => {
-              trackDevice(d, !r.devices.some((x) => x.box !== 'demo' && x.state === 'Connected'))
+              trackDevice(d, !r.devices.some((x) => x.state === 'Connected'))
               $('check-device').scrollIntoView({ block: 'nearest' })
             }
             actions.prepend(check)
@@ -2264,24 +1830,6 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
           row.append(description, actions)
           $('devices').append(row)
         }
-      }
-      async function api(path, data) {
-        const response = await fetch('/api/' + path, {
-          method: data ? 'POST' : 'GET',
-          headers: { 'Content-Type': 'application/json' },
-          body: data ? JSON.stringify(data) : undefined,
-          redirect: 'error',
-          cache: 'no-store',
-        })
-        if (response.status === 401) {
-          lock()
-          await prepare()
-          throw Error('Sign in again.')
-        }
-        const result = await response.json().catch(() => null)
-        if (!response.ok || !result)
-          throw Error(result?.error || 'Request failed. Refresh to check delivery.')
-        return result
       }
       function entry(list, title, note, time, icon, good) {
         const item = document.createElement('div')
@@ -2295,73 +1843,6 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         item.querySelector('time').textContent = clock(time)
         item.querySelector('time').title = new Date(time).toLocaleString()
         list.append(item)
-      }
-      function sendSummary(pilot) {
-        if (!pilot?.send || pilot.send === 'off') return ''
-        const destination = pilot.send === 'self' ? 'Only to myself' : 'Any recipient'
-        const last = pilot.sendStatus
-        const at = (time) => new Date(time).toLocaleString()
-        const lines = ['Sending', destination]
-        if (pilot.send === 'self')
-          lines.push(pilot.selfConfirmed ? 'Self-send confirmed' : 'No confirmed self-send yet')
-        if (last?.acceptedAt && last.acceptedAt !== last.time)
-          lines.push('Last Gmail acceptance at ' + at(last.acceptedAt))
-        if (last) {
-          // Earlier releases recorded only a combined recipient error.
-          const legacy = last.result === 'Only the connected address is allowed in To, without Cc or Bcc'
-          lines.push(
-            'Latest request · ' + last.command + ' at ' + at(last.time) + ' (' + last.version + ')',
-            legacy ? 'Blocked before Gmail · recipient check failed' : last.result,
-          )
-        } else lines.push('No send request seen since enabling this mode')
-        return lines.join(' · ')
-      }
-      function draftSummary(pilot) {
-        if (!pilot?.drafts) return ''
-        const d = pilot.draftStatus ?? {}
-        const at = (t) => new Date(t).toLocaleString()
-        return [
-          'Draft sync',
-          d.version ? 'ActiveSync ' + d.version : 'Waiting for Mail to sync',
-          d.optionsAt ? 'Mail checked capabilities at ' + at(d.optionsAt) : 'No authenticated OPTIONS seen',
-          d.folderAt
-            ? 'Drafts requested at ' + at(d.folderAt) + ' (' + d.folderVersion + ')'
-            : 'No Drafts sync seen',
-          d.save
-            ? d.save.command +
-              ' at ' +
-              at(d.save.time) +
-              ' (' +
-              d.save.version +
-              ') · ' +
-              (d.save.format ? d.save.format + ' · ' : '') +
-              d.save.result +
-              (d.save.details ? ' · ' + d.save.details : '')
-            : 'No save request seen',
-          ...(d.removal ? [d.removal.note + ' at ' + at(d.removal.time)] : []),
-          'Body edits · ' +
-            (d.save?.result === 'Gmail confirmed'
-              ? (d.save.editNote ?? 'Check Gmail')
-              : d.save
-                ? 'Save unconfirmed'
-                : 'Automatic for eligible new drafts'),
-        ].join(' · ')
-      }
-      function searchSummary(f, at) {
-        if (!f) return ''
-        return [
-          'Search quota · ' + at(f.when) + ' · ~' + f.units + ' Gmail units · ' + f.pages +
-            ' pages · ' + f.returned + ' returned of ' + f.total + (f.capped ? ' (capped)' : '') +
-            ' · ' + f.older + ' older than 30 days',
-          'Results · ' + f.synced + ' already synced · ' + f.previews + ' previews · ' + f.reused +
-            ' cached · ' + f.threads + ' thread reads',
-          'Fetches · ' + f.fetched + ' messages · ' + f.repeat + ' repeated · ' + f.existing +
-            ' already synced · ' + f.schema + ' with schema · ' + f.headers + ' headers only · ' +
-            f.mime + ' MIME · ' + f.text + ' other · ' + f.limited + ' with size limit · ' + f.files + ' files',
-          'Gmail reads · ' + f.metadata + ' metadata · ' + f.full + ' full · ' + f.raw + ' raw · ' +
-            f.hits + ' cached headers · ' + f.failed + ' errors' + (f.reason ? ' · ' + f.reason : '') +
-            ' · ' + f.blocked + ' deferred' + (f.retryAt ? ' · Retry after ' + at(f.retryAt) : ''),
-        ].join('\n')
       }
       async function copyReport(title, report, manual) {
         if (!report) return
@@ -2378,288 +1859,52 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
           toast('Choose Copy to copy the selected report.')
         }
       }
-      function timingLines(rows) {
-        const stamp = (time) => clock(time) + '.' + String(new Date(time).getMilliseconds()).padStart(3, '0')
-        const compare = (same) => same ? 'same' : 'changed'
-        return rows.map((r, i) => [
-          '#' + (i + 1) + ' · ' + new Date(r.received).toLocaleDateString() + ' · Received ' + stamp(r.received),
-          'Entered queue ' + stamp(r.queued),
-          'Started ' + stamp(r.started),
-          'Queued ' + Math.max(0, r.started - r.queued) + ' ms',
-          'Max queue ' + r.maxWait + ' ms',
-          r.pages ? 'First page in ' + (r.first - r.started) + ' ms' : 'No page returned',
-          r.pages + (r.pages === 1 ? ' page' : ' pages') + ' · Last Find reply ' + stamp(r.last),
-          r.errors ? r.errors + ' failed' : '',
-          i ? 'Terms ' + compare(r.sameTerms) + ' · Folder ' + compare(r.sameFolder) +
-            ' · Search ID ' + compare(r.sameId) : '',
-          r.cached ? 'Reused result list' : '',
-          '~' + r.priorUnits + ' units already in use · ~' + r.units + ' for Find',
-        ].filter(Boolean).join(' · '))
-      }
-      function findEstimate(f) {
-        return (
-          '~' + f.units + ' Gmail units so far · ' + f.baseline + ' without reuse or grouping · ' +
-          f.reused + ' cached · ' + f.threads + (f.threads === 1 ? ' thread read' : ' thread reads') +
-          (f.fallbacks ? ' · ' + f.fallbacks + (f.fallbacks === 1 ? ' fallback' : ' fallbacks') : '')
-        )
-      }
-      function activityPanel(details, delivery = false) {
-        const title = delivery ? 'Inbox delivery' : 'Recent activity'
+      const dateTime = (t) =>
+        new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+      function activityPanel(title, events, delivery, devices) {
+        const details = document.createElement('details')
+        details.className = delivery ? 'delivery' : 'activity'
+        details.innerHTML =
+          '<summary></summary><p class="small"></p><button></button><textarea readonly hidden rows="5"></textarea><div class="log"></div>'
+        details.querySelector('summary').textContent = title
+        details.querySelector('p').textContent = delivery
+          ? 'Up to 24 hours of Inbox activity. A returned sync key shows that Mail processed a reply. Only the device can confirm an alert.'
+          : 'Newest first. Copied reports omit addresses, device names and message contents.'
         const list = details.querySelector('.log')
         const copy = details.querySelector('button')
-        const count = details.querySelector('.small')
-        const namesButton = document.createElement('button')
-        namesButton.textContent = 'Show label names'
-        namesButton.type = 'button'
-        namesButton.hidden = true
-        copy.after(namesButton)
-        let names,
-          rows = []
-        const labelCode = /Label #[A-F0-9]{8}\b/g
-        function paint() {
-          list.replaceChildren()
-          namesButton.textContent = names ? 'Hide label names' : 'Show label names'
-          namesButton.setAttribute('aria-pressed', String(!!names))
-          for (const { time, action, note } of rows) {
-            const display = names
-              ? note.replace(labelCode, (code) => (names[code] ? names[code] + ' (' + code + ')' : code))
-              : note
-            entry(list, action, display, time, 'pulse', false)
-          }
-        }
-        namesButton.onclick = async () => {
-          namesButton.disabled = true
-          try {
-            names = names ? undefined : await owner('label-names', { box: details.dataset.box })
-            paint()
-          } catch (e) {
-            toast(e.message, true)
-          } finally {
-            namesButton.disabled = false
-          }
-        }
         const manual = details.querySelector('textarea')
-        if (delivery) {
-          details.querySelector('summary').textContent = title
-          copy.textContent = 'Copy delivery history'
-          manual.setAttribute('aria-label', 'Delivery history for manual copy')
-          const help = document.createElement('p')
-          help.className = 'small'
-          help.textContent =
-            'Up to 96 events from the past day. A returned key means Mail used that sync reply. Only iOS knows whether it showed an alert.'
-          list.before(help)
-        }
-        let report = ''
-        copy.onclick = () => copyReport(title, report, manual)
-        return (events, drafts) => {
-          rows = events
-          names = undefined
-          namesButton.hidden = !rows.some((e) => e.note.match(labelCode))
-          paint()
-          manual.hidden = true
-          manual.value = ''
-          copy.disabled = !events.length
-          count.textContent = events.length
-            ? events.length +
-              (events.length === 1 ? ' entry' : ' entries · Newest first') +
-              (namesButton.hidden ? '' : ' · Copied reports omit label names.')
-            : ''
-          if (!events.length) {
-            report = ''
-            list.textContent = delivery ? 'No Inbox events yet.' : 'No recent activity.'
-            return
-          }
-          const lines = ['Mail Relay · ' + title]
-          if (drafts) lines.push(drafts)
-          for (const { time, action, note } of events) {
-            // Always copy the original codes, even while names are shown.
-            const date = new Date(time)
-            const stamp =
-              date.toLocaleDateString() +
-              ' ' +
-              clock(time) +
+        manual.setAttribute('aria-label', title + ' for manual copy')
+        copy.textContent = delivery ? 'Copy delivery history' : 'Copy recent activity'
+        copy.disabled = !events.length
+        if (!events.length) list.textContent = 'No events yet.'
+        const lines = ['Mail Relay · ' + title]
+        for (const { time, action, note, device } of events) {
+          const tag = device && devices.length > 1 ? ' · Device ' + device : ''
+          const login = devices[device - 1]
+          const label = tag && login && profile.devices.find((d) => d.user === login.user)?.label
+          entry(list, action + (label ? ' · ' + label : tag), note, time, 'pulse', false)
+          lines.push(
+            new Date(time).toLocaleString() +
               '.' +
-              String(date.getMilliseconds()).padStart(3, '0')
-            lines.push(stamp + ' · ' + action + ' · ' + note)
-          }
-          report = lines.join('\n')
-        }
-      }
-      function showComparison(r) {
-        const c = r?.comparison
-        const done = c?.bottom?.elapsed !== undefined
-        $('comparison').hidden = !r?.first
-        $('scroll-steps').hidden = !!c || (r?.filter === 1 && !!r?.first)
-        $('round-top').hidden = !!c && !done
-        $('round-top').textContent = done ? 'Repeat comparison' : 'Record top pulls'
-        $('round-top').classList.toggle('solid', !done)
-        $('round-bottom').hidden = !c || !!c.bottom
-        $('round-finish').hidden = !c?.bottom || done
-        $('round-copy').hidden = !done
-        $('round-details').hidden = !c
-        $('round-report').textContent = ''
-        $('round-details').open = false
-        if (!c) {
-          $('round-note').textContent =
-            'Keep Mail Days to Sync at 1 Day. Compare three pull-to-refresh gestures at the top with three pulls at the bottom. Record each group separately. This keeps your folder and earlier results.'
-          return
-        }
-        const active = c.bottom ?? c.top
-        const stopped = r.sampled - active.start >= 120000 || active.capped
-        const move = c.bottom
-          ? 'go to the bottom at 024, then pull up past the last message'
-          : 'stay at the top and pull down to refresh'
-        $('round-note').textContent = done
-          ? 'Comparison ready. Copy this short report and note any missed gestures. Each round begins when you tap its button. The relay cannot see gestures.'
-          : stopped
-            ? 'This round reached its limit. Continue below.'
-            : (c.bottom ? 'Bottom round. ' : 'Top round. ') +
-              'Return to Scroll Test, ' +
-              move +
-              ' three times. Wait 10 seconds in Mail before the first pull, 5 seconds between pulls and 5 seconds after the last. Then return here. Each round records up to two minutes.'
-        const format = (ms) => (ms / 1000).toFixed(3) + 's'
-        const lines = ['Mail Relay · Refresh comparison']
-        for (const [label, round] of [
-          ['Top', c.top],
-          ['Bottom', c.bottom],
-        ]) {
-          if (!round) continue
-          const length = round.elapsed ?? Math.min(120000, r.sampled - round.start)
-          lines.push(
-            label +
+              String(time % 1000).padStart(3, '0') +
               ' · ' +
-              format(length) +
-              ' · filter ' +
-              (round.filter ?? 'unspecified') +
+              action +
+              tag +
               ' · ' +
-              round.count +
-              ' items' +
-              (round.capped ? ' · sample cap reached' : ''),
-          )
-          lines.push(
-            round.samples.map((s) => format(s.ms) + ' #' + (s.kind + 1)).join(' · ') ||
-              'No requests recorded',
+              note,
           )
         }
-        lines.push('Request patterns', ...c.shapes.map((s, i) => '#' + (i + 1) + ' ' + s))
-        $('round-report').textContent = lines.join('\n')
-      }
-      function showPaging(r) {
-        const p = r?.paging
-        $('paging').hidden =
-          !p && (!r?.first || (!!r.comparison && r.comparison.bottom?.elapsed === undefined))
-        $('paging-active').hidden = !p
-        $('paging-setup').hidden = !!p
-        $('scroll-original').hidden = !!p
-        $('paging-status').textContent = ''
-        $('paging-report').textContent = ''
-        if (!p) return
-        const state = !p.discovered
-          ? 'Waiting for Mail to refresh the folder list'
-          : p.filter !== undefined && p.filter !== 2
-            ? 'Select 3 Days on the test account'
-            : !p.ready
-              ? 'Waiting for 036'
-              : p.current === 72
-                ? 'Reached the 72-item cap'
-                : r.sampled < p.ready
-                  ? 'Initial 15-second pause'
-                  : r.sampled >= p.expires
-                    ? 'Time limit reached'
-                    : 'Listening for paired requests'
-        const counts = p.current + ' items sent · ' + p.fetches + ' body fetches'
-        $('paging-status').textContent = state + ' · ' + counts + ' · Updated ' + clock(r.sampled)
-        const lines = [
-          'Mail Relay · Paging Test',
-          state,
-          counts + ' · filter ' + (p.filter ?? 'unspecified') + ' · allowed ' + p.limit,
-        ]
-        lines.push(...p.events.map((e) => (e.ms / 1000).toFixed(3) + 's · ' + e.note))
-        if (p.skipped) lines.push(p.skipped + ' intermediate events omitted')
-        $('paging-report').textContent = lines.join('\n')
-      }
-      function scrollResults(r) {
-        showPaging(r)
-        showComparison(r)
-        const phone = $('scroll-phone')
-        $('scroll-live').hidden = !r
-        $('scroll-empty').hidden = !!r || !!phone.options.length
-        $('scroll-launch').hidden = !!r || !phone.options.length
-        $('scroll-state').textContent = r ? 'Active' : 'Test inbox'
-        $('scroll-state').classList.toggle('on', !!r)
-        $('scroll-report').textContent = ''
-        if (!r) return
-        phone.value = r.user
-        const filters = ['No Limit', '1 Day', '3 Days', '1 Week', '2 Weeks', '1 Month']
-        const filter = (n) => filters[n] ?? 'unspecified'
-        const formatted = (t) => ((t - (r.first ?? r.started)) / 1000).toFixed(2) + 's'
-        const range = filter(r.filter) + ' · ' + r.available + ' eligible'
-        const summary = r.first
-          ? range + ' · ' + r.current + ' sent in current range · ' + r.pages + ' data pages'
-          : r.discovered
-            ? 'Mail has the folder. Waiting for its first page.'
-            : 'Waiting for Mail to refresh the folder list.'
-        $('scroll-status').textContent =
-          (phone.selectedOptions[0]?.textContent ?? 'Test phone') +
-          ' · ' +
-          summary +
-          ' · Updated ' +
-          clock(Date.now())
-        $('scroll-minute').textContent = r.first ? r.firstMinute : '–'
-        $('scroll-high').textContent = r.furthest + ' / 120'
-        $('scroll-bodies').textContent = r.fetches
-        // Explicit allowlist. The copied report has no mailbox, login, device,
-        // absolute timestamp, subject or message identifiers.
-        $('scroll-report').textContent = [
-          'Mail Relay · Scroll Test',
-          summary,
-          r.first ? 'Observed for ' + formatted(r.sampled) + ' after the first page' : 'Waiting for data',
-          'First 60s: ' + r.firstMinute + ' · Highest: ' + r.furthest + ' · Body fetches: ' + r.fetches,
-          r.finished ? 'Reached 120 in ' + formatted(r.finished) : '120 not reached',
-          r.first ? 'Times relative to the first page' : 'Times relative to test start',
-          ...r.samples.map((e) =>
-            [
-              formatted(e.at),
-              e.event,
-              e.range,
-              e.filter !== undefined ? 'filter ' + filter(e.filter) : '',
-              e.window ? 'window ' + e.window : '',
-              e.more ? 'more' : '',
-              e.replay ? 'replay' : '',
-              e.fetches ? 'fetch ×' + e.fetches : '',
-            ]
-              .filter(Boolean)
-              .join(' · '),
-          ),
-        ].join('\n')
+        copy.onclick = () => copyReport(title, lines.join('\n'), manual)
+        return details
       }
       function showMailboxCheck() {
         const option = $('box').selectedOptions[0]
         const status = $('gmail-ready')
-        status.hidden = !option || option.value === 'demo' || $('journey').hidden
+        status.hidden = !option || $('journey').hidden
         status.textContent = option?.dataset.status || 'Checking Gmail…'
         status.classList.toggle('error', !!option?.dataset.problem)
       }
       $('box').onchange = showMailboxCheck
-      function showLoginOptions() {
-        const box = $('box')
-        const demo = box.querySelector('option[value="demo"]')
-        if (!demo) return
-        const testing = $('experiments').open
-        demo.disabled = demo.hidden = !testing
-        if (!testing && box.value === 'demo') box.selectedIndex = 1
-        if (testing && !box.value) box.value = 'demo'
-        $('issue').hidden = !testing && box.options.length === 1
-        $('device-help').textContent = $('issue').hidden
-          ? 'Connect Gmail above to create a login for your mail app.'
-          : 'Name your device to get a separate Exchange login. Use the password within 15 minutes. It will only be shown once.'
-      }
-      $('experiments').ontoggle = async () => {
-        if ($('app').hidden) return
-        showLoginOptions()
-        layout()
-        if ($('experiments').open) await refreshTests().catch((error) => toast(error.message, true))
-      }
       let refreshId = 0,
         lastRefresh = 0
       async function refresh() {
@@ -2672,6 +1917,16 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
           return prepare()
         }
         invitation = undefined
+        await Promise.all(
+          next.accounts.map(async (a) => {
+            try {
+              a.health = await owner('health', { box: a.id })
+            } catch {
+              a.health = null
+            }
+          }),
+        )
+        if (id !== refreshId) return
         profile = next
         lastRefresh = Date.now()
         if (watching && !next.devices.some((d) => d.user === watching.user && d.box === watching.box))
@@ -2689,74 +1944,13 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         if (firstVisit && !watching) {
           // A timestamp is enough to resume this tab without retaining credentials.
           const when = Number(sessionStorage.getItem('verify'))
-          const real = next.devices.filter((d) => d.box !== 'demo' && d.state !== 'Expired')
+          const real = next.devices.filter((d) => d.state !== 'Expired')
           const pending =
             real.find((d) => d.created === when) ??
             (!$('journey').hidden && real.find((d) => d.state === 'Waiting for setup'))
           if (pending) trackDevice(pending, true)
           else sessionStorage.removeItem('verify')
         } else if (watching && !watching.busy) checkDevice()
-        if ($('experiments').open) await refreshTests()
-        else if (location.hash === '#scroll-test') $('experiments').open = true
-      }
-      async function refreshTests() {
-        const r = await api('status')
-        if ($('app').hidden || !$('experiments').open) return
-        scrollResults(r.scroll)
-        if (location.hash === '#scroll-test') {
-          $('scroll-test').scrollIntoView()
-          history.replaceState(null, '', '/')
-        }
-        $('updated').textContent = 'As of ' + clock(Date.now())
-        const n = r.listeners.length
-        $('badge').textContent = n ? 'Listening' : 'Idle'
-        $('badge').classList.toggle('on', n > 0)
-        $('context').textContent = n
-          ? n +
-            ' active Ping ' +
-            (n === 1 ? 'request' : 'requests') +
-            ' · ' +
-            r.listeners[0].seconds +
-            's heartbeat.'
-          : 'No open Ping for the test inbox. Gmail connections are shown above.'
-        $('scheduled').hidden = !r.job
-        $('job').textContent = r.job ? 'Scheduled for ' + clock(r.job.due) + ' · ' + r.job.subject : ''
-        $('messages').replaceChildren()
-        $('events').replaceChildren()
-        $('count').textContent = r.messages.filter((m) => !m.read).length + ' unread'
-        for (const m of r.messages)
-          entry(
-            $('messages'),
-            m.subject,
-            (m.read ? 'Read' : 'Unread') +
-              (m.file
-                ? ' · ' +
-                  m.file +
-                  ' · ' +
-                  (m.bytes < 1048576
-                    ? (m.bytes / 1024).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' KiB'
-                    : m.bytes / 1048576 + ' MiB')
-                : ''),
-            m.date,
-            m.file ? 'clip' : 'mail',
-            !m.read,
-          )
-        // Public test device aliases RELAYTEST01 and RELAYIDLE01 (digest prefixes).
-        const label = (device) => (['ef0fda', '652546'].includes(device) ? 'test client' : device)
-        for (const e of r.events)
-          entry(
-            $('events'),
-            e.action,
-            e.note + (e.device ? ' · ' + label(e.device) : ''),
-            e.time,
-            { Ping: 'pulse', Sync: 'reload', Delivery: 'mail', ItemOperations: 'clip', Timer: 'time' }[
-              e.action
-            ] || 'phone',
-            e.action === 'Delivery' || e.action === 'Sync',
-          )
-        if (!r.messages.length) $('messages').innerHTML = '<div class="empty">The test inbox is empty.</div>'
-        if (!r.events.length)
-          $('events').innerHTML = '<div class="empty">Your first device sync will appear here.</div>'
       }
       function bind(id, fn, form = false) {
         $(id)[form ? 'onsubmit' : 'onclick'] = async (e) => {
@@ -2773,493 +1967,159 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         }
       }
       function showGoogle(r) {
-        if (location.hash === '#resume' && r.accounts.length === 1) {
+        if (location.hash === '#resume' && !r.accounts.length) {
           editing = true
           history.replaceState(null, '', '/')
         }
-        $('connect').textContent = r.accounts.length > 1 ? 'Add or reconnect read-only' : 'Connect Gmail'
-        $('connect').className = r.accounts.length > 1 ? '' : 'solid'
+        $('connect').textContent = r.accounts.length ? 'Add Gmail account' : 'Connect Gmail'
+        $('connect').className = r.accounts.length ? '' : 'solid'
         const expanded = new Set(
-          [...$('accounts').querySelectorAll('details[open]')].map((x) => x.dataset.box),
+          [...$('accounts').querySelectorAll('details[open]')].map((x) => x.dataset.key),
         )
         $('accounts').replaceChildren()
-        for (const a of r.accounts.slice(1)) {
+        for (const a of r.accounts) {
+          const h = a.health
           const row = document.createElement('article')
           row.className = 'mail-account card'
-          row.innerHTML =
-            '<strong></strong><div class="mail-links"><div>Gmail push <span class="badge">Checking…</span></div><div>Mail app <span class="badge">Checking…</span></div></div><div class="small"></div><p role="status"></p><div class="small counts"></div><div class="mail-actions"><button>Sync now</button><button hidden>Include older unread</button><button>Disconnect</button></div><details><summary>Recent activity</summary><div class="mail-actions activity-actions"><button type="button" disabled>Copy recent activity</button><span class="small"></span></div><textarea aria-label="Recent activity for manual copy" readonly hidden rows="5"></textarea><div class="log"></div></details><div class="recovery" hidden><div class="small"></div><button>Download unread list</button></div>'
-          const name = row.querySelector('strong')
-          name.textContent = a.email
-          const address = document.createElement('div')
-          address.className = 'address'
-          address.innerHTML =
-            '<span class="icon"><svg><use href="#mail" /></svg></span><div><div class="small"></div></div>'
-          address.lastElementChild.prepend(name)
-          row.prepend(address)
-          const overview = address.querySelector('.small')
-          const [watch, push] = row.querySelectorAll('.badge')
-          const [sync, older, remove] = row.querySelectorAll(':scope > .mail-actions > button')
-          const download = row.querySelector('.recovery button')
-          const mode = document.createElement('div')
-          mode.className = 'read-mode'
-          mode.hidden = true
-          mode.innerHTML =
-            '<strong></strong><p class="small"></p><div class="mail-actions"><button></button><button hidden>Reconnect two-way</button></div>'
-          row.querySelector('details').before(mode)
-          const [toggle, renew] = mode.querySelectorAll('button')
-          let twoWay = false
-          const enable = async () => {
-            if (
-              !confirm(
-                'Allow all paired devices for ' +
-                  a.email +
-                  ' to update read and unread status? Google requires gmail.modify, which also permits sending and changing mail. Other actions require separate approval in Folders and sending. Select this same Google account to continue.',
-              )
+          row.innerHTML = `
+          <div class="address"><span class="icon"><svg><use href="#mail"/></svg></span><div><strong></strong><div class="small"></div></div></div>
+          <div class="mail-links"><div>Gmail push <span class="badge"></span></div><div>Mail app <span class="badge"></span></div></div>
+          <p role="status" class="status-copy"></p>
+          <div class="remedy" hidden></div>
+          <details class="group"><summary><svg><use href="#pulse"/></svg>Activity</summary><div class="diag-info"></div></details>
+          <details class="group"><summary><svg><use href="#settings"/></svg>Manage account</summary><p class="small"></p><div class="mail-actions"></div></details>
+          `
+          row.querySelector('strong').textContent = a.email
+          const devices = h?.devices ?? []
+          const active = h && h.expires > Date.now()
+          const reconnect = h?.needsAuthorization
+          const listening = devices.filter((d) => d.listening).length
+          const [push, mail] = row.querySelectorAll('.badge')
+          push.textContent = !h
+            ? 'Unknown'
+            : reconnect
+              ? 'Paused'
+              : !r.push
+                ? 'Polling'
+                : h.failed
+                  ? 'Check failed'
+                  : active
+                    ? 'Active'
+                    : 'Inactive'
+          push.classList.toggle('on', !!active && !h.failed && !reconnect)
+          mail.textContent = !h
+            ? 'Unknown'
+            : reconnect
+              ? 'Paused'
+              : !devices.length
+                ? 'No device'
+                : listening
+                  ? devices.length === 1
+                    ? 'Listening'
+                    : listening + ' of ' + devices.length + ' listening'
+                  : devices.some((d) => d.synced)
+                    ? 'Idle'
+                    : 'Waiting for sync'
+          mail.classList.toggle('on', !!listening && !reconnect)
+          const latest = Math.max(0, ...devices.map((d) => d.lastSync || 0))
+          row.querySelector('.address .small').textContent = [
+            latest ? 'Last sync ' + dateTime(latest) : 'No sync yet',
+            r.push
+              ? h?.notified
+                ? 'Last Gmail push ' + dateTime(h.notified)
+                : 'Awaiting first Gmail push'
+              : 'Checks every 15 minutes',
+          ].join(' · ')
+          const problem = !h
+            ? 'Could not check this mailbox. Refresh to try again.'
+            : reconnect
+              ? 'Reconnect Gmail to restore mail on your devices. If Google asks for permissions, approve reading, organizing, drafting and sending mail. Your device logins stay the same.'
+              : h.failed
+                ? 'Gmail could not be reached. Try syncing now. If this continues, reconnect Gmail.'
+                : r.push && !active
+                  ? 'Push is inactive. Check your Google project and try syncing now.'
+                  : ''
+          const status = row.querySelector('[role="status"]')
+          status.classList.toggle('warning', !!problem)
+          status.textContent =
+            problem ||
+            (!devices.length
+              ? 'Add a device below to start receiving mail.'
+              : !latest
+                ? 'Open the Exchange Inbox to finish syncing.'
+                : !listening
+                  ? 'Mail may be syncing or offline. Check push under Devices if alerts stop.'
+                  : r.push && !h.notified
+                    ? 'Waiting for the first Gmail push. Check again after a new message arrives.'
+                    : '')
+          if (h?.search?.retryAt > Date.now())
+            status.textContent +=
+              ' Search is paused until ' + clock(h.search.retryAt) + ' to protect your Gmail quota.'
+          status.hidden = !status.textContent
+          const [activity, manage] = row.querySelectorAll('.group')
+          const info = activity.querySelector('.diag-info')
+          info.textContent = [
+            h?.last && 'Last Gmail check ' + dateTime(h.last),
+            active && 'Push expires ' + dateTime(h.expires),
+            h?.search && 'Last search used about ' + h.search.units + ' Gmail quota units',
+          ]
+            .filter(Boolean)
+            .join(' · ')
+          if (h) {
+            activity.append(
+              activityPanel('Recent activity', h.events, false, devices),
+              activityPanel('Inbox delivery', h.delivery, true, devices),
             )
-              return
-            toggle.disabled = renew.disabled = true
-            try {
-              await startGoogle({ box: a.id, mode: 'read-sync' })
-            } catch (e) {
-              toggle.disabled = renew.disabled = false
-              toast(e.message, true)
-            }
-          }
-          renew.onclick = enable
-          toggle.onclick = async () => {
-            if (!twoWay) return enable()
-            if (
-              !confirm(
-                'Stop sending read changes to ' +
-                  a.email +
-                  '? Google keeps the existing permission until you revoke or replace it.',
-              )
-            )
-              return
-            await health('disable-read-sync')
-          }
-          const renderMode = (h) => {
-            twoWay = !!h.twoWay
-            mode.hidden = false
-            mode.querySelector('strong').textContent = twoWay
-              ? 'Read status syncs both ways'
-              : 'Read status syncs from Gmail only'
-            toggle.textContent = twoWay ? 'Turn off two-way sync' : 'Enable two-way sync'
-            renew.hidden = !twoWay
-            const note = mode.querySelector('p')
-            if (twoWay) {
-              note.textContent =
-                'All paired devices can mark messages read or unread in Gmail. A message download alone does not change its status.'
-            } else {
-              note.textContent = 'To sync read changes from Mail, add gmail.modify in '
-              const link = document.createElement('a')
-              link.textContent = 'Google Auth Platform → Data Access'
-              link.href =
-                'https://console.cloud.google.com/auth/scopes?project=' + encodeURIComponent(r.google)
-              link.target = '_blank'
-              link.rel = 'noopener noreferrer'
-              note.append(
-                link,
-                ', then approve this Gmail address again. Your Apple Mail login stays the same.',
-              )
-            }
-          }
-          const phones = r.devices.filter((d) => d.box === a.id && d.state === 'Connected')
-          const trial = document.createElement('section')
-          trial.className = 'trial'
-          trial.hidden = true
-          row.querySelector('.recovery').before(trial)
-          const renderTrial = (h) => {
-            const p = h.pilot
-            trial.hidden = !phones.length
-            if (!phones.length) return
-            trial.innerHTML =
-              '<strong>Folders and sending</strong><p class="small"></p><div class="small send-status" hidden></div><div class="small draft-status" hidden></div><label>Paired phone<select class="phone"></select></label><div class="push-mode" hidden><strong class="push-status" role="status"></strong><div class="small push-help"></div><button class="push-toggle" type="button"></button></div><label>Recent messages per folder except Inbox<select class="limit"><option>12</option><option>50</option><option>100</option></select></label><div class="perms"><label><input type="checkbox" class="organize">Allow moves, archive, Trash and stars</label><label><input type="checkbox" class="drafts">Allow draft saves</label><div class="small">Body edits sync automatically for new text drafts with the same subject and recipients. Avoid simultaneous edits in Gmail. Uncertain matches may save a separate copy.</div><label>Outgoing mail<select class="outgoing"><option value="off">Disabled</option><option value="self">Only to myself</option><option value="on">Any recipient</option></select></label></div><div class="small note"></div><div class="mail-actions"><button class="save solid"></button><button class="stop">Stop trial</button></div>'
-            const el = (k) => trial.querySelector('.' + k)
-            el('phone').replaceChildren(...phones.map((d) => new Option(d.label + ' · ' + d.user, d.user)))
-            el('phone').disabled = !!p
-            if (p) el('phone').value = p.user
-            if (p) {
-              const button = el('push-toggle')
-              const showPush = (only) => {
-                el('push-status').textContent = only ? 'Push · Inbox only' : 'Push · All watched folders'
-                el('push-help').textContent = only
-                  ? 'Open or refresh another folder to sync it. Mail can also check folders on its own.'
-                  : 'Mail checks the folders it watches. New messages delivered to both Inbox and Sent appear read in Sent, without marking the Inbox read.'
-                button.textContent = only ? 'Push all watched folders' : 'Use Inbox-only push'
-                button.onclick = async () => {
-                  const inboxPushOnly = !only
-                  button.disabled = true
-                  try {
-                    const result = await owner('pilot', {
-                      box: a.id,
-                      user: p.user,
-                      mode: 'push',
-                      inboxPushOnly,
-                    })
-                    if (result.pilot?.inboxPushOnly !== inboxPushOnly)
-                      throw Error('Refresh to check the push setting.')
-                    showPush(inboxPushOnly)
-                    toast('Push setting saved for this phone.')
-                  } catch (e) {
-                    toast(e.message, true)
-                  } finally {
-                    button.disabled = false
-                  }
-                }
-              }
-              showPush(p.inboxPushOnly === true)
-              el('push-mode').hidden = false
-            }
-            el('limit').value = p?.limit ?? 12
-            el('save').textContent = p ? 'Apply trial settings' : 'Start folder preview'
-            el('stop').hidden = !p
-            el('perms').hidden = !p || !p.ready || !twoWay
-            el('organize').checked = !!p?.organize
-            el('drafts').checked = !!p?.drafts
-            el('draft-status').hidden = !p?.drafts
-            el('draft-status').textContent =
-              draftSummary(p) + ' · Keep a separate copy until you see the draft in Gmail.'
-            el('send-status').textContent = sendSummary(p)
-            el('send-status').hidden = !el('send-status').textContent
-            el('outgoing').value = p?.send ?? 'off'
-            if (!p?.selfConfirmed) el('outgoing').lastElementChild.remove()
-            trial.querySelector('p').textContent = p
-              ? (p.organize || p.drafts || p.send !== 'off' ? 'Trial active' : 'Preview active') +
-                ' · ' +
-                p.folders +
-                ' folders · ' +
-                (p.ready ? p.count + ' Inbox messages' : 'waiting for Mail to sync the Inbox')
-              : 'Try nested Gmail labels, Sent, Archive, Trash, Junk, Starred, Drafts and server search. Mail may download messages and attachments again. Existing read sync continues.'
-            el('note').textContent = !p
-              ? 'Preview blocks new Gmail actions. Use disposable messages to check swipe behavior in Recent activity.'
-              : !p.ready
-                ? p.legacyInbox
-                  ? 'Inbox has not synced. Under Devices, choose Reload Inbox for this phone. Open the Exchange Inbox, pull down, then refresh this dashboard.'
-                  : 'Open the Exchange Inbox, pull down, then refresh this dashboard.'
-                : !twoWay
-                  ? 'Enable two-way sync above before granting more permissions.'
-                  : 'Check Recent activity before enabling changes. Only explicit moves or a request for Deleted Items can trash mail. Permanent deletion is blocked. Check the Outbox before enabling sending. Start with Only to myself and use the connected Gmail address as the only recipient. Refresh after Gmail accepts the message to unlock Any recipient.'
-            const save = async (off) => {
-              const opts = {
-                box: a.id,
-                user: el('phone').value,
-                mode: off ? 'off' : 'trial',
-                limit: Number(el('limit').value),
-                organize: !off && el('organize').checked,
-                drafts: !off && el('drafts').checked,
-                send: off ? 'off' : el('outgoing').value,
-              }
-              const permissions = [
-                opts.organize && 'move, archive, trash and star mail',
-                opts.drafts && 'save drafts and update matching drafts',
-                opts.send === 'self' && 'send only to yourself',
-                opts.send === 'on' && 'send to any recipient',
-              ].filter(Boolean)
-              if (
-                !confirm(
-                  off
-                    ? 'Switch this phone back to the standard Inbox? Its local folder cache may be rebuilt.'
-                    : permissions.length
-                      ? 'Allow this phone to ' +
-                        permissions.join(', ') +
-                        ' in ' +
-                        a.email +
-                        '? Check the Outbox for pending sends first.'
-                      : 'Start or update the folder preview for ' +
-                        a.email +
-                        '? Mail may rebuild its local folders. Gmail messages stay in place.',
-                )
-              )
-                return
-              el('save').disabled = el('stop').disabled = true
+          } else activity.hidden = true
+          manage.querySelector('p').textContent =
+            'Reconnect to renew Google access. Disconnecting removes this mailbox and all its device logins from the relay. Your mail stays in Gmail.'
+          function action(label, fn, urgent = false) {
+            const button = document.createElement('button')
+            button.textContent = label
+            button.onclick = async () => {
+              button.disabled = true
               try {
-                await owner('pilot', opts)
-                await refresh()
-                toast(off ? 'Standard Inbox restored.' : 'Trial settings saved. Refresh Mail on this phone.')
+                await fn()
               } catch (e) {
                 toast(e.message, true)
-                el('save').disabled = el('stop').disabled = false
+              } finally {
+                button.disabled = false
               }
             }
-            el('save').onclick = () => save(false)
-            el('stop').onclick = () => save(true)
+            const target = row.querySelector(urgent ? '.remedy' : '.mail-actions')
+            target.hidden = false
+            target.append(button)
+            return button
           }
-          const recovery = row.querySelector('.recovery')
-          const counts = row.querySelector('.counts')
-          let including = false
-          let saved = false
-          older.onclick = () => {
-            if (
-              !confirm(
-                including
-                  ? 'Stop including extra unread messages on all paired devices? Scrolling will still load older mail. This leaves messages in Gmail.'
-                  : 'Include up to 50 unread messages within each phone’s date range alongside its recent Inbox mail? Mail may automatically download entire messages and attachments. The 500-message cap still applies.',
-              )
+          if (!reconnect)
+            action(
+              'Sync now',
+              async () => {
+                await owner('resync', { box: a.id })
+                await refresh()
+                toast('Gmail checked.')
+              },
+              !!problem && !!h,
             )
-              return
-            health('unread-window', { mode: including ? 'recent' : 'include' })
-          }
-          download.onclick = async () => {
-            download.disabled = true
-            try {
-              if (!saved) {
-                await owner('capture-unread', { box: a.id })
-                await health('health')
-              }
-              const backup = await owner('export-unread', { box: a.id })
-              const link = document.createElement('a')
-              const url = URL.createObjectURL(
-                new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }),
-              )
-              link.href = url
-              link.download = 'unread-inbox-' + backup.capturedAt.replace(/[:.]/g, '-') + '.json'
-              document.body.append(link)
-              link.click()
-              link.remove()
-              setTimeout(() => URL.revokeObjectURL(url), 60000)
-            } catch (e) {
-              toast(e.message, true)
-            } finally {
-              download.disabled = false
-            }
-          }
-          const stats = row.querySelector(':scope > .small')
-          stats.classList.add('diag-info')
-          const state = row.querySelector(':scope > p')
-          state.className = 'status-copy'
-          const details = row.querySelector('details')
-          details.className = 'activity'
-          const delivery = details.cloneNode(true)
-          delivery.className = 'delivery'
-          delivery.dataset.box = a.id + ':delivery'
-          delivery.open = expanded.has(delivery.dataset.box)
-          const renderDelivery = activityPanel(delivery, true)
-          const renderActivity = activityPanel(details)
-          details.dataset.box = a.id
-          details.open = expanded.has(a.id)
-          const paired = r.devices.some((d) => d.box === a.id && d.state === 'Connected')
-          function section(key, title, icon, ...elements) {
-            const panel = document.createElement('details')
-            panel.dataset.box = a.id + ':' + key
-            panel.className = 'group ' + key
-            panel.open = expanded.has(panel.dataset.box)
-            panel.innerHTML = '<summary><svg><use href="#' + icon + '" /></svg>' + title + '</summary>'
-            panel.append(...elements)
-            row.append(panel)
-            return panel
-          }
-          const actions = sync.parentElement
-          const add = document.createElement('button')
-          add.textContent = 'Add device'
-          add.hidden = paired
-          add.onclick = () => {
-            adding = true
-            $('box').value = a.id
-            layout()
-            $('device').focus()
-          }
-          row.append(add)
-          section('preferences', 'Mail settings', 'settings', mode, trial, older)
-          section('diagnostics', 'Activity & diagnostics', 'pulse', stats, counts, sync, details)
-          remove.className = 'danger'
-          section('manage', 'Backup & disconnect', 'lock', recovery, remove)
-          actions.remove()
-          const choice = [...$('box').options].find((o) => o.value === a.id)
-          const mailboxCheck = (text, problem) => {
-            if (!row.isConnected || !choice) return
-            choice.dataset.status = text
-            choice.dataset.problem = problem ? 'yes' : ''
-            showMailboxCheck()
-          }
-          const health = async (path, data = {}) => {
-            sync.disabled = older.disabled = toggle.disabled = renew.disabled = true
-            state.textContent = 'Checking…'
-            try {
-              const h = await owner(path, { box: a.id, ...data })
-              renderMode(h)
-              renderTrial(h)
-              const active = h.expires > Date.now()
-              if (h.failed)
-                mailboxCheck(
-                  'Gmail check failed. Open Mailbox settings and troubleshooting below to retry.',
-                  true,
-                )
-              else if (r.push && !active)
-                mailboxCheck(
-                  'Gmail is connected but the watch is inactive. Open Mailbox settings and troubleshooting and try Sync now.',
-                  true,
-                )
-              else
-                mailboxCheck(
-                  active ? '✓ Gmail connected · Watch active' : 'Gmail connected · Checking every 15 minutes',
-                )
-              watch.textContent = active ? 'Watch active' : 'Polling every 15 min'
-              watch.classList.toggle('on', active)
-              push.textContent = h.listening ? 'Listening' : paired ? 'Not listening' : 'Not paired'
-              push.classList.toggle('on', h.listening > 0)
-              const at = (t) =>
-                new Date(t).toLocaleString(undefined, {
-                  month: 'short',
-                  day: 'numeric',
-                  hour: 'numeric',
-                  minute: '2-digit',
-                  second: '2-digit',
-                })
-              including = !!h.includeOlder
-              older.hidden = false
-              older.textContent = including ? 'Stop including older unread' : 'Include older unread'
-              const range = h.paging
-              const view = range ?? h
-              overview.textContent = [
-                view.unread === undefined ? '' : view.unread + ' unread synced',
-                phones.length + ' paired ' + (phones.length === 1 ? 'device' : 'devices'),
-              ]
-                .filter(Boolean)
-                .join(' · ')
-              counts.textContent =
-                view.unread === undefined
-                  ? 'Sync now to check unread status.'
-                  : view.unread +
-                    ' unread out of ' +
-                    view.count +
-                    ' synced' +
-                    (h.unreadTotal === undefined
-                      ? '. '
-                      : ' · ' + h.unreadTotal + (h.moreUnread ? '+' : '') + ' unread in Gmail Inbox. ') +
-                    (including ? 'Includes older unread mail within the date range. ' : '')
-              const summary = document.createElement('div')
-              summary.className = 'small'
-              summary.textContent = range
-                ? 'Inbox paging · ' +
-                  ['No Limit', '1 Day', '3 Days', '1 Week', '2 Weeks', '1 Month'][range.filter] +
-                  ' · Window ' +
-                  range.depth +
-                  ' of 500 · ' +
-                  range.grants +
-                  (range.grants === 1 ? ' page added' : ' pages added') +
-                  (range.lastGrant && range.grants ? ' · Last page ' + at(range.lastGrant) : '') +
-                  (range.count >= 500
-                    ? ' · Cap reached'
-                    : !range.more
-                      ? ' · End of available mail'
-                      : ' · More available')
-                : 'Inbox paging · Waiting for Apple Mail to sync the date range'
-              counts.append(summary)
-              const lastFind = h.events.find((e) => e.action === 'Find')
-              const search = searchSummary(h.search, at)
-              const lines = timingLines(h.timings || [])
-              const timings = lines.length ? ['Search timing · Oldest first', ...lines].join('\n') : ''
-              if (search) {
-                const summary = document.createElement('div')
-                summary.style.whiteSpace = 'pre-line'
-                summary.textContent = search
-                counts.append(summary)
-                if (timings) {
-                  const panel = document.createElement('details')
-                  panel.className = 'find-timing'
-                  panel.dataset.box = a.id + ':timing'
-                  panel.open = expanded.has(panel.dataset.box)
-                  panel.innerHTML =
-                    '<summary>Search timing</summary><div>Oldest first. Each row starts with a first-page request and compares it with the previous row.</div>'
-                  for (const line of lines) {
-                    const item = document.createElement('p')
-                    item.textContent = line
-                    panel.append(item)
-                  }
-                  const copy = document.createElement('button')
-                  copy.type = 'button'
-                  copy.textContent = 'Copy search report'
-                  const manual = document.createElement('textarea')
-                  manual.setAttribute('aria-label', 'Search report for manual copy')
-                  manual.readOnly = manual.hidden = true
-                  manual.rows = 5
-                  copy.onclick = () => copyReport('Search report', [search, timings].join('\n'), manual)
-                  counts.append(panel, copy, manual)
-                }
-              } else if (lastFind?.find) {
-                const quota = document.createElement('div')
-                quota.textContent =
-                  'Search quota · ' + at(lastFind.time) + ' · ' + findEstimate(lastFind.find)
-                counts.append(quota)
-              }
-              saved = !!h.backup
-              recovery.hidden = false
-              recovery.querySelector('.small').textContent = saved
-                ? 'Saved unread list · ' +
-                  h.backup.count +
-                  ' messages · ' +
-                  at(h.backup.capturedAt) +
-                  '. Download before disconnecting.'
-                : 'Save a one-time list of unread Inbox message IDs for this account.'
-              download.textContent = saved ? 'Download unread list' : 'Save unread list'
-              stats.textContent = [
-                h.last && 'Gmail checked ' + at(h.last),
-                h.notified && 'Google push ' + at(h.notified),
-                h.lastSync && 'Sync reply ' + at(h.lastSync),
-                h.lastFetch && 'Fetch reply ' + at(h.lastFetch),
-              ]
-                .filter(Boolean)
-                .join(' · ')
-              state.textContent = h.failed
-                ? 'Gmail check failed. Try Sync now under Activity, then reconnect if needed.'
-                : !paired
-                  ? 'Add a device to start receiving mail.'
-                  : !active
-                    ? r.push
-                      ? 'Gmail watch inactive. The relay is checking every 15 minutes. Try Sync now under Activity.'
-                      : 'Polling is enabled. The relay checks Gmail every 15 minutes.'
-                    : !h.listening
-                      ? 'Mail is not listening right now. It may be syncing. Use Check push under Devices if this continues.'
-                      : !h.notified
-                        ? 'Mail is listening. Waiting for a signed Gmail update.'
-                        : 'Last Gmail push ' +
-                          at(h.notified) +
-                          (h.lastSync ? ' · Mail synced ' + at(h.lastSync) : '')
-              if (h.listening && h.heartbeat)
-                stats.textContent += ' · ' + h.listening + ' listening · ' + h.heartbeat + 's heartbeat'
-              renderActivity(
-                h.events.map((e) => (e.find ? { ...e, note: e.note + ' · ' + findEstimate(e.find) } : e)),
-                [search, timings, sendSummary(h.pilot), draftSummary(h.pilot)].filter(Boolean).join('\n'),
-              )
-              if (h.delivery) {
-                renderDelivery(h.delivery)
-                details.after(delivery)
-              } else delivery.remove()
-              if (path === 'resync' && !h.failed)
-                toast('Gmail checked. Pull down in the Exchange Inbox to sync Mail.')
-            } catch (e) {
-              mailboxCheck('Unable to check Gmail. Refresh to try again.', true)
-              for (const b of [watch, push]) {
-                b.textContent = 'Unknown'
-                b.classList.remove('on')
-              }
-              stats.textContent = ''
-              state.textContent = e.message
-            } finally {
-              sync.disabled = older.disabled = toggle.disabled = renew.disabled = false
-            }
-          }
-          sync.onclick = () => health('resync')
-          remove.onclick = async () => {
+          action('Reconnect Gmail', () => startGoogle({ box: a.id }), !!reconnect || !!h?.failed)
+          action('Disconnect', async () => {
             if (
               !confirm(
-                'Remove ' +
+                'Disconnect ' +
                   a.email +
-                  ' and all its phone logins and saved unread list from the relay? To revoke Google consent too, remove Mail Relay in your Google account.',
+                  ' and revoke every device login for this mailbox? Mail in Gmail will be kept.',
               )
             )
               return
-            try {
-              await owner('disconnect', { box: a.id })
-              if (watching?.box === a.id) stopDeviceCheck()
-              await refresh()
-            } catch (e) {
-              toast(e.message, true)
-            }
-          }
+            await owner('disconnect', { box: a.id })
+            adding = false
+            await refresh()
+          }).className = 'danger'
+          row.querySelectorAll('details').forEach((item, i) => {
+            item.dataset.key = a.id + '-' + i
+            item.open = expanded.has(item.dataset.key)
+          })
           $('accounts').append(row)
-          health('health')
         }
         const failed = location.hash === '#failed'
         const reason =
@@ -3299,14 +2159,14 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         }
       }
       function layout() {
-        const accounts = profile.accounts.slice(1)
-        const real = profile.devices.filter((d) => d.box !== 'demo')
+        const accounts = profile.accounts
+        const real = profile.devices
         const paired = real.some((d) => d.state === 'Connected')
         const pending = real.find((d) => d.state === 'Waiting for setup')
-        const guiding = !paired || !!watching?.guided
+        const usable = accounts.some((a) => !a.health?.needsAuthorization)
+        const guiding = (!accounts.length || usable) && (!paired || !!watching?.guided)
         const configure = !accounts.length && (!profile.google || editing)
         const authorize = !accounts.length && !configure
-        const testing = $('experiments').open
         $('page-title').textContent = guiding ? 'Set up Mail Relay' : 'Mailboxes'
         $('subtitle').textContent = guiding
           ? 'Get Gmail push in your preferred mail app.'
@@ -3326,16 +2186,16 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         $('cancel-config').hidden = !profile.google
         const connectHome = $(authorize ? 'connect-home' : 'project-footer')
         if ($('connect').parentElement !== connectHome) connectHome.append($('connect'))
-        $('connect').hidden = !profile.google || configure
-        $('setup').hidden = !accounts.length && !testing
-        $('access').hidden = !accounts.length && !testing
+        $('connect').hidden = !profile.google || configure || accounts.length >= 8
+        $('setup').hidden = !usable
+        $('access').hidden = !accounts.length
         const accessHome = $(guiding && accounts.length ? 'device-step' : 'device-home')
         if ($('access').parentElement !== accessHome) accessHome.append($('access'))
         const entering = guiding && accounts.length && !watching && !pending
-        $('devices').hidden = !!watching && !testing
-        $('add-device').hidden = entering || !accounts.length || !!watching
+        $('devices').hidden = !!watching
+        $('add-device').hidden = entering || !usable || !!watching
         $('add-device').textContent = adding ? 'Cancel' : '+ Add device'
-        $('new-device').hidden = !testing && !entering && !adding
+        $('new-device').hidden = !usable || (!entering && !adding)
         $('access-title').textContent =
           guiding && accounts.length
             ? watching || pending
@@ -3686,28 +2546,30 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
               return li
             }),
           )
-          const ready = checks.every(([, ok]) => ok) && !h.failed
-          repeat = !(ready || h.expired)
+          const ready = checks.every(([, ok]) => ok) && !h.failed && !h.needsAuthorization
+          repeat = !(ready || h.expired || h.needsAuthorization)
           $('finish-setup').classList.toggle('solid', ready)
           $('finish-setup').textContent = ready ? 'Done' : 'Close checks'
-          $('check-result').textContent = h.expired
-            ? 'This unused login expired. Close checks, revoke it and create a new app password.'
-            : !h.paired
-              ? 'Waiting for the first Exchange sign-in. Use the app password within 15 minutes. Lost it? Close checks, revoke this login and create another.'
-              : h.failed
-                ? 'Gmail could not be reached. Try Sync now under Activity, or reconnect your Google account.'
-                : !h.synced
-                  ? 'Open this Exchange Inbox and pull down once to sync.'
-                  : push && !active
-                    ? 'Gmail has not accepted a watch. Check the project and topic, then try Sync now under Activity.'
-                    : !h.listening
-                      ? 'Mail may pause while syncing. Leave the app running in the background and check that Push is enabled.'
-                      : !push
-                        ? 'Mail is connected. Gmail is checked every 15 minutes because polling was selected.'
-                        : !h.notified
-                          ? 'Waiting for Gmail. Have a new message arrive in this Inbox, then check again.'
-                          : 'Gmail push reached this relay and Mail is listening. Lock your phone and check for an alert on the next new message.'
-          if (newlyPaired || (h.expired && !current.expired)) {
+          $('check-result').textContent = h.needsAuthorization
+            ? 'Close checks and reconnect Gmail under Manage account.'
+            : h.expired
+              ? 'This unused login expired. Close checks, revoke it and create a new app password.'
+              : !h.paired
+                ? 'Waiting for the first Exchange sign-in. Use the app password within 15 minutes. Lost it? Close checks, revoke this login and create another.'
+                : h.failed
+                  ? 'Gmail could not be reached. Try Sync now under Manage account, or reconnect your Google account.'
+                  : !h.synced
+                    ? 'Open this Exchange Inbox and pull down once to sync.'
+                    : push && !active
+                      ? 'Gmail has not accepted a watch. Check the project and topic, then try Sync now under Manage account.'
+                      : !h.listening
+                        ? 'Mail may pause while syncing. Leave the app running in the background and check that Push is enabled.'
+                        : !push
+                          ? 'Mail is connected. Gmail is checked every 15 minutes because polling was selected.'
+                          : !h.notified
+                            ? 'Waiting for Gmail. Have a new message arrive in this Inbox, then check again.'
+                            : 'Gmail push reached this relay and Mail is listening. Lock your phone and check for an alert on the next new message.'
+          if (newlyPaired || h.needsAuthorization || (h.expired && !current.expired)) {
             current.expired = !!h.expired
             await refresh()
           }
@@ -3769,8 +2631,7 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
           $('login-help').hidden = true
           $('login-values').hidden = false
           $('instructions').showModal()
-          if (box !== 'demo')
-            trackDevice({ box, user: d.user, created: d.created, label }, !$('journey').hidden)
+          trackDevice({ box, user: d.user, created: d.created, label }, !$('journey').hidden)
           $('device').value = ''
           await refresh()
         },
@@ -3792,85 +2653,9 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         })
       }
       bind('refresh', refresh)
-      bind('scroll-setup', async () => {
-        $('box').value = 'demo'
-        layout()
-        $('access').scrollIntoView({ block: 'center' })
-        $('device').focus()
-      })
-      bind('scroll-read', async () => scrollResults((await api('status')).scroll))
-      for (const [id, mode] of [
-        ['paging-start', 'paging'],
-        ['paging-stop', 'unpage'],
-      ]) {
-        bind(id, async () => {
-          if (
-            mode === 'unpage' &&
-            !confirm('Remove Paging Test and clear its results? Your Scroll Test comparison stays available.')
-          )
-            return
-          await owner('scroll', { mode, user: $('scroll-phone').value })
-          scrollResults((await api('status')).scroll)
-          $('paging-details').open = false
-          $('scroll-test').scrollIntoView()
-        })
-      }
-      bind('paging-read', async () => scrollResults((await api('status')).scroll))
-      bind('paging-copy', async () => {
-        try {
-          await navigator.clipboard.writeText($('paging-report').textContent)
-          toast('Paging results copied.')
-        } catch {
-          $('paging-details').open = true
-          toast('Select and copy the paging timeline below.')
-        }
-      })
-      bind('scroll-start', async () => {
-        await owner('scroll', { mode: 'start', user: $('scroll-phone').value })
-        scrollResults((await api('status')).scroll)
-        $('scroll-test').scrollIntoView()
-      })
-      bind('scroll-copy', async () => {
-        try {
-          await navigator.clipboard.writeText($('scroll-report').textContent)
-          toast('Scroll results copied.')
-        } catch {
-          $('scroll-details').open = true
-          toast('Select and copy the request timeline below.')
-        }
-      })
-      for (const mode of ['top', 'bottom', 'finish']) {
-        bind('round-' + mode, async () => {
-          if (
-            mode === 'top' &&
-            !$('round-copy').hidden &&
-            !confirm('Replace the last comparison? Your original scroll test will stay intact.')
-          )
-            return
-          const result = await owner('scroll', { mode, user: $('scroll-phone').value })
-          scrollResults(result.scroll)
-          $('comparison').scrollIntoView({ block: 'center' })
-        })
-      }
-      bind('round-copy', async () => {
-        try {
-          await navigator.clipboard.writeText($('round-report').textContent)
-          toast('Comparison copied.')
-        } catch {
-          $('round-details').open = true
-          toast('Select and copy the comparison report below.')
-        }
-      })
-      bind('scroll-stop', async () => {
-        if (!confirm('Remove the Scroll Test folder and clear its results? Copy the results first.')) return
-        await owner('scroll', { mode: 'stop', user: $('scroll-phone').value })
-        scrollResults(null)
-        $('scroll-details').open = false
-        toast('Test ended. Mail will remove the folder on its next sync.')
-      })
       bind('setup', () => {
         $('email').textContent =
-          profile.accounts.find((a) => a.id === $('box').value)?.email || 'Your Gmail address'
+          profile.accounts.length === 1 ? profile.accounts[0].email : 'The Gmail address linked to this login'
         $('instructions').showModal()
       })
       bind('close', () => $('instructions').close())
@@ -3880,44 +2665,6 @@ Open the attached PDF in Mail. Look for three colored dots and the code RELAY-31
         lock()
         await prepare()
       })
-      bind('cancel', async () => {
-        await api('cancel', {})
-        await refresh()
-        toast('Timer cancelled.')
-      })
-      function updateButton() {
-        $('submitlabel').textContent = $('delay').value === '0' ? 'Deliver now' : 'Schedule test'
-      }
-      $('delay').onchange = updateButton
-      const presets = {
-        pdf: $('body').defaultValue,
-        txt: 'Open the attached text file in Mail. Its first line should start with “Mail Relay”.',
-        none: 'This is a push notification test. No file is attached.',
-        binary: 'Save the attached binary file to Files and check the file size.',
-      }
-      $('file').onchange = () => {
-        if (Object.values(presets).includes($('body').value))
-          $('body').value = presets[$('file').value] || presets.binary
-      }
-      bind(
-        'composer',
-        async () => {
-          const d = {
-            subject: $('subject').value.trim(),
-            body: $('body').value,
-            file: $('file').value,
-            delay: Number($('delay').value),
-          }
-          const r = await api('deliver', d)
-          toast(
-            r.due
-              ? 'Scheduled for ' + clock(r.due) + '. Lock your iPhone now.'
-              : 'Added to Inbox. ' + r.listening + ' Ping requests signalled.',
-          )
-          await refresh()
-        },
-        true,
-      )
       $('server').textContent = location.hostname
       window.addEventListener('pageshow', (e) => {
         if (e.persisted) location.reload()

@@ -8,7 +8,7 @@ import { build } from 'esbuild'
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { chromium } from 'playwright-core'
 import { generateKeyPair, exportJWK, SignJWT } from 'jose'
-import { A, P } from '../src/mail.ts'
+import { A, P, F } from '../src/mail.ts'
 import { encode, decode, sub, get, wbxml } from '../src/codec.ts'
 import { deployment, productionOrigin } from '../scripts/deployment.mjs'
 
@@ -63,10 +63,11 @@ const relay = new Miniflare(
           access_token: 'test',
           refresh_token: 'local',
           expires_in: 3600,
-          scope: 'https://www.googleapis.com/auth/gmail.readonly',
+          scope: 'https://www.googleapis.com/auth/gmail.modify',
         })
       }
       assert.equal(url.hostname, 'gmail.googleapis.com')
+      if (url.pathname.endsWith('/labels')) return Response.json({ labels: [] })
       if (url.pathname.endsWith('/profile')) return Response.json({ emailAddress })
       if (url.pathname.endsWith('/watch')) {
         assert.equal((await req.json()).topicName, 'projects/' + project + '/topics/gmail-relay')
@@ -227,6 +228,7 @@ try {
   assert.equal((await owner('list')).push, true)
   const params = new URL((await owner('connect')).url).searchParams
   assert.equal(params.get('redirect_uri'), callback)
+  assert.equal(params.get('scope'), 'https://www.googleapis.com/auth/gmail.modify')
   const auth = await relay.dispatchFetch(callback + '?code=local&state=' + params.get('state'), {
     headers: { cookie },
     redirect: 'manual',
@@ -241,7 +243,7 @@ try {
   await page.waitForSelector('#password')
   const user = await page.textContent('#user'),
     password = await page.textContent('#password')
-  const box = (await owner('list')).accounts[1].id
+  const box = (await owner('list')).accounts[0].id
   const check = () => owner('device-status', { box, user })
   assert.equal((await check()).paired, false)
   const mismatch = await relay.dispatchFetch(origin + '/owner/device-status', {
@@ -262,6 +264,9 @@ try {
         body: encode(request),
       },
     )
+  const folders = await eas(F('FolderSync', F('SyncKey', 0)))
+  assert.equal(folders.status, 200)
+  assert.equal(get(decode(new Uint8Array(await folders.arrayBuffer())), 'Status'), '1')
   let syncKey = '0'
   for (let i = 0; i < 2; i++) {
     const r = await eas(
@@ -302,19 +307,73 @@ try {
   assert.equal(await push('https://relay.example.com/push/gmail'), 401)
   assert.equal(await push(origin + '/push/gmail'), 204)
   assert((await check()).notified)
+  assert.equal(get(decode(new Uint8Array(await (await ping).arrayBuffer())), 'Status'), '2')
+  const syncAgain = await eas(
+    A(
+      'Sync',
+      A('Collections', A('Collection', A('SyncKey', syncKey), A('CollectionId', '2'), A('GetChanges', 1))),
+    ),
+  )
+  assert.equal(syncAgain.status, 200)
+  const nextPing = eas(
+    P('Ping', P('HeartbeatInterval', 120), P('Folders', P('Folder', P('Id', '2'), P('Class', 'Email')))),
+  )
+  for (let i = 0; i < 20 && !(await check()).listening; i++)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  assert((await check()).listening)
   await page.click('#check-now')
   await page.waitForFunction(() => document.querySelector('#finish-setup').textContent === 'Done')
   await page.click('#finish-setup')
   await page.waitForSelector('#overview')
   assert(await page.isHidden('#journey'))
-  assert(await page.isHidden('.trial'))
+  assert.equal(await page.locator('.trial,#experiments,input[type=checkbox]').count(), 0)
+  assert(await page.isVisible('.mail-account'))
+  assert.equal(await page.locator('.mail-account .group').count(), 2)
+  await page.getByText('Activity', { exact: true }).click()
+  await page.getByText('Recent activity', { exact: true }).click()
+  assert(await page.isVisible('.activity button'))
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (value) => {
+          window.report = value
+        },
+      },
+    }),
+  )
+  await page.click('.activity button')
+  const report = await page.evaluate(() => window.report)
+  assert(report.startsWith('Mail Relay · Recent activity'))
+  assert(![user, password, emailAddress, 'Mail on iPhone'].some((value) => report.includes(value)))
+  await page.getByText('Manage account', { exact: true }).click()
+  assert.deepEqual(await page.locator('.mail-account .mail-actions button').allTextContents(), [
+    'Sync now',
+    'Reconnect Gmail',
+    'Disconnect',
+  ])
+  await page.click('#setup')
+  assert(await page.isHidden('#login-values'))
+  assert.equal(await page.textContent('#server'), new URL(origin).hostname)
+  await page.click('#close')
   assert(await page.isVisible('#devices'))
   await page.reload()
   await page.waitForSelector('#overview')
   assert(await page.isHidden('#journey'))
   assert(await page.isHidden('#check-device'))
-  await owner('revoke', { user })
-  await ping
+  for (const width of [320, 390, 1250]) {
+    await page.setViewportSize({ width, height: 844 })
+    assert(
+      await page
+        .locator('#access')
+        .evaluate((panel) => parseFloat(getComputedStyle(panel).paddingLeft) >= 16),
+    )
+    assert(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth <= 1))
+  }
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Revoke', exact: true }).click()
+  await page.waitForSelector('#issue', { state: 'visible' })
+  assert.equal((await owner('list')).devices.length, 0)
+  await nextPing
   assert.deepEqual(errors, [])
   const exchange = await relay.dispatchFetch(origin + '/Microsoft-Server-ActiveSync', { method: 'OPTIONS' })
   assert(exchange.headers.get('MS-ASProtocolCommands')?.includes('Ping'))

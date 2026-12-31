@@ -9,7 +9,7 @@ export const callback = site + '/oauth/google/callback'
 export const audience = site + '/push/gmail'
 const readScope = 'https://www.googleapis.com/auth/gmail.readonly'
 const modifyScope = 'https://www.googleapis.com/auth/gmail.modify'
-export type Config = { project: string; client: string; secret: string; push: boolean; modify?: boolean }
+export type Config = { project: string; client: string; secret: string; push: boolean }
 export type Grant = Config & { refresh: string; email: string }
 export type Token = { access_token: string; expires_in: number; refresh_token?: string; scope?: string }
 type Event = { subscription: string; message: { data: string; messageId: string } }
@@ -80,7 +80,7 @@ export function authorize(conf: Config, state: string, verifier: string, email?:
       response_type: 'code',
       access_type: 'offline',
       state,
-      scope: conf.modify ? modifyScope : readScope,
+      scope: modifyScope,
       ...(email ? { login_hint: email } : {}),
       prompt: 'select_account consent',
       code_challenge_method: 'S256',
@@ -108,7 +108,7 @@ const failures = {
   inbox: 'The first Inbox sync failed. Try connecting the mailbox again in a few minutes.',
   storage: 'The relay could not finish saving the mailbox. Try Connect Gmail again.',
   denied:
-    'Google did not authorize access. Check that this address is a test user and allow Gmail read access.',
+    'Google did not authorize access. Check that this address is a test user and approve the requested Gmail permission.',
   interrupted: 'Authorization did not finish. Start Connect Gmail again in this tab.',
   limit: 'This relay cannot add that account. It supports up to eight Gmail addresses.',
 } as const
@@ -116,8 +116,10 @@ const failures = {
 // response text, the callback URL, a token, or an exception string.
 export class ConnectionFailure extends Error {
   readonly status?: number
+  readonly issue: keyof typeof failures
   constructor(issue: keyof typeof failures, status?: number) {
     super(failures[issue])
+    this.issue = issue
     this.status = status
   }
 }
@@ -157,10 +159,7 @@ export async function exchange(
   // may omit scope when unchanged. Never infer write consent from a token.
   if ('code' in params || result.scope !== undefined) {
     const scopes = new Set((result.scope ?? '').split(/\s+/))
-    if (
-      !scopes.has(conf.modify ? modifyScope : readScope) ||
-      [...scopes].some((v) => v !== readScope && !(conf.modify && v === modifyScope))
-    )
+    if (!scopes.has(modifyScope) || [...scopes].some((v) => v !== readScope && v !== modifyScope))
       throw new ConnectionFailure('permission')
   }
   if ('code' in params && !result.refresh_token) throw new ConnectionFailure('offline')
@@ -229,10 +228,9 @@ export async function connect(conf: Config, code: string, verifier: string) {
   const grant: Grant = { ...conf, refresh: token.refresh_token!, email: me.emailAddress.toLowerCase() }
   return { grant, token }
 }
-export async function watch(token: string, project: string, allFolders = false) {
+export async function watch(token: string, project: string) {
   const res = await gmail<{ expiration: string }>(token, 'watch', {
     topicName: 'projects/' + project + '/topics/gmail-relay',
-    ...(allFolders ? {} : { labelIds: ['INBOX', 'UNREAD'], labelFilterBehavior: 'include' }),
   })
   if (!(Number(res.expiration) > Date.now())) throw Error('No watch')
   return Number(res.expiration)

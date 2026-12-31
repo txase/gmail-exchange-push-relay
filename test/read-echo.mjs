@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { A, E, add, confirmRead, newClient, newState, remove, sync as render } from '../src/mail.ts'
 import { get, sub, all } from '../src/codec.ts'
-import { pendingView, knownReads } from '../src/pilot.ts'
+import { pendingView, knownReads } from '../src/session.ts'
 import { fakeGmail } from './pilot-google.ts'
 
 const mark = (id, flag) =>

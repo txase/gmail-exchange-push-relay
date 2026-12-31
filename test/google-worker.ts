@@ -2,7 +2,38 @@ import { testing, local, fakeGmail } from './pilot-google.ts'
 // Only the isolated local test config uses this entry. It fails closed on
 // unrecognized outbound URLs and never contacts Google or production.
 import worker from '../src/index.ts'
-export { Access, Mailbox } from '../src/index.ts'
+export { Access } from '../src/index.ts'
+import { Mailbox as DeployedMailbox } from '../src/index.ts'
+import { deviceStorage } from '../src/device-storage.ts'
+import { progress } from '../src/history.ts'
+import type { DeviceSession, View } from '../src/folders.ts'
+import { searchReport } from '../src/search-budget.ts'
+import { findTimings } from '../src/find-timing.ts'
+
+// Assertions about internal counters and draft matching belong to the
+// loopback fixture. Do not expose them through the deployed owner API.
+export class Mailbox extends DeployedMailbox {
+  async fetch(req: Request) {
+    const result = await super.fetch(req)
+    if (!result.ok || new URL(req.url).pathname !== '/_health') return result
+    const root = this.ctx.storage.kv
+    const session = root.get<DeviceSession[]>('sessions')?.at(0)
+    if (!session) return result
+    const kv = deviceStorage(root, session.device)
+    const inbox = kv.get<View>('view:2')
+    const events = root.get<{ find?: unknown }[]>('events')
+    return Response.json({
+      ...(await result.json<object>()),
+      fixture: {
+        draftStatus: kv.get('draftStatus'),
+        search: searchReport(root),
+        timings: findTimings(root),
+        find: events?.at(0)?.find,
+        paging: progress(inbox?.state),
+      },
+    })
+  }
+}
 import { Buffer } from 'node:buffer'
 import { env } from 'cloudflare:workers'
 const boxes = new Set<string>()
@@ -35,11 +66,18 @@ globalThis.fetch = async (input, init) => {
         { status: 401 },
       )
     if (code === 'redirected') return Response.redirect('https://example.invalid/PRIVATE_PROVIDER_DATA', 307)
+    if (code === 'old-scope')
+      return json({
+        access_token: 'old',
+        refresh_token: 'old',
+        expires_in: 3600,
+        scope: 'https://www.googleapis.com/auth/gmail.readonly',
+      })
     if (code === 'no-refresh')
       return json({
         access_token: 'PRIVATE_PROVIDER_DATA',
         expires_in: 300,
-        scope: 'https://www.googleapis.com/auth/gmail.readonly',
+        scope: 'https://www.googleapis.com/auth/gmail.modify',
       })
     if (code === 'edit-one' || code === 'edit-two' || code === 'edit-extra' || code === 'edit-failed') {
       return json({
@@ -59,7 +97,7 @@ globalThis.fetch = async (input, init) => {
       access_token: code,
       refresh_token: code,
       expires_in: 3600,
-      scope: 'https://www.googleapis.com/auth/gmail.readonly',
+      scope: 'https://www.googleapis.com/auth/gmail.modify',
     })
   }
   const token = req.headers.get('authorization')?.slice(7)
@@ -85,6 +123,9 @@ globalThis.fetch = async (input, init) => {
     writes.push(read ? 'read' : 'unread')
     return json({ id: 'original', labelIds: read ? ['INBOX'] : ['INBOX', 'UNREAD'] })
   }
+  if (path === 'labels') return json({ labels: [] })
+  if (path === 'messages' && url.searchParams.getAll('labelIds').includes('STARRED'))
+    return json({ messages: [] })
   if (req.method !== 'GET') throw Error('Unexpected write')
   if (path === 'messages' && token === 'edit-failed') return new Response(null, { status: 503 })
   if (path === 'messages' && url.searchParams.get('maxResults') === '500') {

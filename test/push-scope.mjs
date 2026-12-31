@@ -11,8 +11,8 @@ export async function pushScope(fixture) {
   await exercise(fixture, false)
   await sentWindow(fixture.email)
 }
-async function exercise({ Mailbox, kv: original, device, email, preview, vault }, inboxOnly) {
-  const subject = inboxOnly ? 'Relay 7395' : 'Weekend plans'
+async function exercise({ Mailbox, kv: original, device, email, preview, vault }, inboxFirst) {
+  const subject = inboxFirst ? 'Relay 7395' : 'Weekend plans'
   const data = new Map(original.data)
   const kv = {
     get: (k) => structuredClone(data.get(k)),
@@ -31,18 +31,6 @@ async function exercise({ Mailbox, kv: original, device, email, preview, vault }
     },
     { VAULT_KEY: vault },
   )
-  const choose = async (inboxPushOnly) => {
-    const response = await box.fetch(
-      new Request('https://mailbox/_pilot', {
-        method: 'POST',
-        body: JSON.stringify({ user: preview.user, device, mode: 'push', inboxPushOnly }),
-      }),
-    )
-    assert.equal(response.status, 200)
-    const { pilot } = await response.json()
-    assert.equal(pilot.inboxPushOnly, inboxPushOnly)
-    assert.deepEqual(kv.get('pilot'), { ...initial, inboxPushOnly })
-  }
   const cmd = async (n) => {
     const res = await box.fetch(
       new Request('https://mailbox/' + n.name + '?remote=1&id=' + device + '&protocol=16.0', {
@@ -115,7 +103,6 @@ async function exercise({ Mailbox, kv: original, device, email, preview, vault }
     await cmd(F('FolderSync', F('SyncKey', 0)))
     const send = (id, raw = mime) => cmd(C('SendMail', C('ClientId', id), C('MIME', raw)))
     await send('other', mime.replace('To: ', 'Cc: another@example.org\r\nTo: '))
-    assert(!kv.get('pilot').inboxPushOnly)
     assert(!kv.get('sentProbe7395'))
     const part = (n) => sub(sub(n, 'Collections'), 'Collection')
     const keys = {}
@@ -158,8 +145,7 @@ async function exercise({ Mailbox, kv: original, device, email, preview, vault }
       return sub(reply, 'Folders').children.map((f) => f.value)
     }
     listen()
-    if (inboxOnly) await choose(true)
-    const expected = inboxOnly ? ['2'] : watched
+    const expected = watched
     await send('one')
     assert.deepEqual(responses, [expected])
     assert.deepEqual(await ping(), expected)
@@ -170,18 +156,7 @@ async function exercise({ Mailbox, kv: original, device, email, preview, vault }
     assert.equal(messages[1], mime)
     assert.deepEqual(await ping(), expected)
     // With normal push, let Sent reach the phone before Inbox.
-    for (const f of inboxOnly ? watched : ['p5', '2']) {
-      if (inboxOnly && f === 'p5') {
-        // Only Sent is pending. Opening the push scope should wake a
-        // waiting client with that change, without invalidating Inbox.
-        listen()
-        const state = kv.get('view:p5')
-        await choose(false)
-        assert.deepEqual(responses, [['2'], ['p5']])
-        assert.deepEqual(await ping(), ['p5'])
-        await choose(true)
-        assert.deepEqual(kv.get('view:p5'), state)
-      }
+    for (const f of inboxFirst ? watched : ['p5', '2']) {
       const previous = keys[f]
       const changes = await sync(f, A('GetChanges'))
       keys[f] = previous
@@ -217,15 +192,7 @@ async function exercise({ Mailbox, kv: original, device, email, preview, vault }
     assert(!kv.get('sentProbe7395'))
     assert(!events.some((e) => e.action === 'Sent test' || e.note.includes(subject)))
     assert(events.some((e) => e.action === 'Sync' && /Sent .*1 added, 1 shown as read/.test(e.note)))
-    if (inboxOnly) {
-      assert(notes.some((n) => n.endsWith('signaled Inbox')))
-      assert(notes.some((n) => n.endsWith('signaled Sent')))
-      assert.equal(events.filter((e) => e.action === 'Push').length, 3)
-      assert.equal(kv.get('pilot').inboxPushOnly, true)
-    } else {
-      assert(notes.some((n) => n.endsWith('signaled Inbox, Sent')))
-      assert(!kv.get('pilot').inboxPushOnly)
-    }
+    assert(notes.some((n) => n.endsWith('signaled Inbox, Sent')))
     assert.deepEqual(labels, ['INBOX', 'SENT', 'UNREAD'])
     const view = (folder) => kv.get('view:' + folder).state.messages.find((m) => m.remote === 'sent2')
     assert.equal(view('2').read, false)
@@ -246,7 +213,7 @@ async function exercise({ Mailbox, kv: original, device, email, preview, vault }
     }
     assert(!(await refresh()))
     assert(view('p5').sentAsRead)
-    if (inboxOnly) {
+    if (inboxFirst) {
       // Gmail already has UNREAD, so this is a local display change only.
       const unread = await sync('p5', A('GetChanges'), change(E('Read', 0)))
       assert(!sub(unread, 'Responses'))
@@ -264,8 +231,8 @@ async function exercise({ Mailbox, kv: original, device, email, preview, vault }
     const reloaded = sub(sub(await sync('p5', A('GetChanges')), 'Commands'), 'Add')
     assert.equal(get(sub(reloaded, 'ApplicationData'), 'Read'), '0')
     console.log(
-      inboxOnly
-        ? 'PASS Inbox-only push, pending Sent on restore, manual sync, retry and later unread'
+      inboxFirst
+        ? 'PASS Inbox first, Sent sync, retry and later unread'
         : 'PASS all watched folders, Sent first, one unread copy, no read echo and independent star',
     )
   } finally {

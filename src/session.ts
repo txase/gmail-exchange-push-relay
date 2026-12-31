@@ -21,7 +21,7 @@ import {
   type View,
   type Tree,
   type Folder,
-  type Settings,
+  type DeviceSession,
   type MailSearch,
 } from './folders.ts'
 import { changeLabels, deleteAction, moveAction, flagAction, type Action } from './actions.ts'
@@ -37,8 +37,8 @@ import {
   observeDrafts,
 } from './draft-status.ts'
 import { securityHeaders } from './access.ts'
-import { SearchBudget, budgetKey, searchScope, searchReport, type TrackFetch } from './search-budget.ts'
-import { timingKey, type FindTiming } from './find-timing.ts'
+import { SearchBudget, searchScope, searchReport, type TrackFetch } from './search-budget.ts'
+import { type FindTiming } from './find-timing.ts'
 import { findMail } from './find.ts'
 import type { FindCache, FindUsage } from './find-cache.ts'
 
@@ -63,9 +63,9 @@ function generation(kv: SyncKvStorage, f: string) {
 export function resetViews(kv: SyncKvStorage) {
   for (const prefix of ['view:', 'search:']) for (const [key] of kv.list({ prefix })) kv.delete(key)
   for (const key of [
+    'lastFetch',
+    'lastSync',
     'tree',
-    budgetKey,
-    timingKey,
     'folderIds',
     'lastFolders',
     'trialInboxReload',
@@ -77,10 +77,6 @@ export function resetViews(kv: SyncKvStorage) {
     'signal',
     'dirty',
     'folderHistory',
-    'selfConfirmed',
-    'sendStatus',
-    'sentProbe7392',
-    'sentProbe7395',
   ])
     kv.delete(key)
 }
@@ -104,8 +100,8 @@ export function pendingView(kv: SyncKvStorage, f: string) {
 }
 type Options = Outbox & {
   signal?: Signal
-  mode: Settings
-  writable: boolean
+  session: DeviceSession
+  views: SyncKvStorage
   protocol: string
   draftFields: boolean
   older: boolean
@@ -124,7 +120,7 @@ function draftUploadIssue(opt: Options, col: Tag, ops: Tag[], replayOnly: boolea
   if (replayOnly) return 'Mail retried an earlier sync'
 }
 
-export class Pilot {
+export class MailSession {
   private kv: SyncKvStorage
   private budget: SearchBudget
   private tree: Tree
@@ -134,18 +130,18 @@ export class Pilot {
   readonly reads = new Map<string, boolean>()
   constructor(opt: Options) {
     this.opt = opt
-    this.kv = opt.store.kv
-    this.budget = new SearchBudget(this.kv, opt.timing)
+    this.kv = opt.views
+    this.budget = new SearchBudget(opt.store.kv, opt.timing)
     const blob = this.kv.get<string>('tree')
     this.tree = blob ? unseal<Tree>(opt.vault, 'tree:' + opt.context, blob) : { key: '', folders: [] }
   }
   private current() {
-    if (!this.opt.active()) throw Error('Trial settings changed')
+    if (!this.opt.active()) throw Error('Device disconnected')
   }
   private find(id: string) {
     // During an owner-requested rebind the old tree is retained only
     // to compute the FolderSync delta. Do not accept stale Inbox actions.
-    if (id === 'p2' && this.opt.mode.stableInbox) return undefined
+    if (id === 'p2' && this.opt.session.stableInbox) return undefined
     return this.tree.folders.find((f) => f.id === id)
   }
   private load(f: string) {
@@ -155,7 +151,7 @@ export class Pilot {
       return saved
     }
     const blank = view(this.opt.email, f)
-    // Do not reuse an item number after a folder reset or another trial.
+    // Do not reuse an item number after a folder reset or another connection.
     blank.state.rev = Date.now()
     return blank
   }
@@ -178,7 +174,7 @@ export class Pilot {
         this.put(v)
       }
     } else if (force || v.generation !== gen || Date.now() - v.updated >= 10000) {
-      await refreshView(await this.opt.token(), v, f, this.opt.mode.limit, this.opt.older, gen)
+      await refreshView(await this.opt.token(), v, f, 12, this.opt.older, gen)
       this.put(v)
     }
     return v
@@ -189,7 +185,7 @@ export class Pilot {
     this.changed = true
   }
   private async hierarchy(n: Tag) {
-    const tree = await directory(await this.opt.token(), inboxFolder(this.opt.mode))
+    const tree = await directory(await this.opt.token(), inboxFolder(this.opt.session))
     const root = folderSync(get(n, 'SyncKey'), this.tree, tree)
     if (get(root, 'Status') === '1') {
       this.current()
@@ -215,10 +211,6 @@ export class Pilot {
   private async apply(v: View, m: Message, action: Action | undefined, route = '') {
     if (!action) {
       this.opt.log('Mail action', 'Unsupported or ambiguous request blocked')
-      return
-    }
-    if (!this.opt.writable || (!this.opt.mode.organize && action.kind !== 'Read status')) {
-      this.opt.log('Preview', action.kind + ' · blocked')
       return
     }
     const labels = await changeLabels(m, action, await this.opt.token(), this.opt.active)
@@ -313,7 +305,7 @@ export class Pilot {
   private async operations(col: Tag, v: View, f: Folder) {
     const results = new Map<Tag, number | string>()
     const ops = sub(col, 'Commands')?.children ?? []
-    const draftVersion = this.opt.mode.draftVersion ?? this.opt.mode.version
+    const draftVersion = this.opt.session.version
     const key = get(col, 'SyncKey')
     const replayOnly = key !== String(v.client.keys[f.id])
     const retryAdd =
@@ -332,12 +324,7 @@ export class Pilot {
       all(col, 'CollectionId').length !== 1
     ) {
       const save = ops.find((op) => op.name === 'Add' || op.name === 'Change')
-      if (
-        save &&
-        f.label === 'DRAFT' &&
-        this.opt.mode.drafts &&
-        (key === '0' || key !== String(v.client.keys[f.id]))
-      )
+      if (save && f.label === 'DRAFT' && (key === '0' || key !== String(v.client.keys[f.id])))
         draftResult(this.kv, save, 'Sync key mismatch')
       return results
     }
@@ -345,7 +332,7 @@ export class Pilot {
       if (op.page !== 0 || !['Add', 'Delete', 'Change'].includes(op.name)) continue
       const id = get(op, 'ServerId')
       const m = delivered(v, id)
-      if (f.label === 'DRAFT' && op.name === 'Delete' && this.opt.mode.drafts && this.opt.writable) {
+      if (f.label === 'DRAFT' && op.name === 'Delete') {
         const single = all(op, 'ServerId').length === 1
         if (single && m) stopMatching(v, id)
         const retired =
@@ -357,15 +344,10 @@ export class Pilot {
         continue
       }
       if (op.name !== 'Add' && (!m || all(op, 'ServerId').length !== 1)) {
-        if (op.name === 'Change' && f.label === 'DRAFT' && this.opt.mode.drafts)
-          draftResult(this.kv, op, 'Stale draft')
+        if (op.name === 'Change' && f.label === 'DRAFT') draftResult(this.kv, op, 'Stale draft')
         continue
       }
       if (f.label === 'DRAFT' && op.name !== 'Delete') {
-        if (!this.opt.mode.drafts || !this.opt.writable) {
-          this.opt.log('Preview', 'Draft save · blocked')
-          continue
-        }
         const uploadOnly = get(col, 'GetChanges') === '0'
         let saved: Awaited<ReturnType<typeof saveDraft>>
         try {
@@ -449,9 +431,11 @@ export class Pilot {
         draftResult(this.kv, op, 'Gmail confirmed', saved.notes, details, saved.editNote)
         this.opt.log(
           'Drafts',
-          [op.name, saved.replayed ? 'Retry acknowledged' : 'Gmail confirmed', details, saved.tracking?.note]
-            .filter(Boolean)
-            .join(' · '),
+          saved.replayed
+            ? 'Retry acknowledged'
+            : saved.replacement || op.name === 'Change'
+              ? 'Draft updated'
+              : 'Draft saved',
         )
       } else if (m && op.name !== 'Add') {
         const action = op.name === 'Delete' ? deleteAction(f, col) : flagAction(op)
@@ -492,12 +476,14 @@ export class Pilot {
       (opCount && cols.length > 3)
     )
       return reply(A('Sync', A('Status', 13)))
-    if (cols.some((col) => get(col, 'CollectionId') === inboxFolder(this.opt.mode) && filterOf(col) === -1))
+    if (
+      cols.some((col) => get(col, 'CollectionId') === inboxFolder(this.opt.session) && filterOf(col) === -1)
+    )
       return reply(A('Sync', A('Status', 13)))
     if (!names.every((f) => this.find(f))) {
       this.opt.log(
         'Sync',
-        names.includes('2') && !this.opt.mode.stableInbox
+        names.includes('2') && !this.opt.session.stableInbox
           ? 'Original Inbox requested · refresh folder list'
           : 'Unknown folder · refresh folder list',
       )
@@ -519,7 +505,7 @@ export class Pilot {
       // handshake needs no Gmail lookup. Defer extra nonempty pages.
       const cached = this.load(f.id)
       // Never treat a standard Inbox key (or a key from before Reload)
-      // as an acknowledged page of the trial. Ask for the Inbox alone
+      // as an acknowledged page of this view. Ask for the Inbox alone
       // to be initialized again, before processing any client commands.
       const key = get(col, 'SyncKey')
       if (
@@ -602,7 +588,7 @@ export class Pilot {
     )
       this.kv.delete('trialInboxReload')
     this.kv.put('lastSync', Date.now())
-    const inbox = inboxFolder(this.opt.mode)
+    const inbox = inboxFolder(this.opt.session)
     const index = names.indexOf(inbox)
     if (index >= 0) recordInbox(this.kv, n ? cols[index] : undefined, out[index], checked.has(inbox))
     // The body budget counts Add and Fetch only. Show actual folder
@@ -698,7 +684,7 @@ export class Pilot {
     if (
       m.label !== 'SEARCH' &&
       !this.searches &&
-      (searchReport(this.kv)?.when ?? 0) <= Date.now() - searchLifetime
+      (searchReport(this.opt.store.kv)?.when ?? 0) <= Date.now() - searchLifetime
     )
       return run()
     for (const entry of this.recent()) {
@@ -732,13 +718,8 @@ export class Pilot {
     return s
   }
   private async compose(n: Tag) {
-    // Mail can make several requests for a single user action. A blocked
-    // request must not hide a prior success or update its timestamp.
-    const report = (result: string, accepted = false) => {
+    const report = (result: string) => {
       this.current()
-      const time = Date.now()
-      const acceptedAt = accepted ? time : this.kv.get<{ acceptedAt?: number }>('sendStatus')?.acceptedAt
-      this.kv.put('sendStatus', { time, command: n.name, version: this.opt.protocol, result, acceptedAt })
       this.opt.log(n.name, result)
     }
     const failure = (reason?: string) => {
@@ -746,10 +727,6 @@ export class Pilot {
       if (reason)
         report(previousAccepted ? reason + ' · Gmail accepted an earlier request with this ID' : reason)
       return reply(C(n.name, C('Status', 119)))
-    }
-    if (!this.opt.writable || this.opt.mode.send === 'off') {
-      this.opt.log('Preview', n.name + ' · sending disabled')
-      return failure()
     }
     const src = sub(n, 'Source')
     const folder = get(src, 'FolderId'),
@@ -762,19 +739,15 @@ export class Pilot {
     if (n.name !== 'SendMail' && !source) return failure('Original message unavailable · refresh Mail')
     let receipt
     try {
-      receipt = await submit(this.opt, n, source, this.opt.mode.send === 'self')
+      receipt = await submit(this.opt, n, source)
     } catch (e) {
       return failure(
         e instanceof SendFailure ? e.message : 'Submission unconfirmed · check Gmail Sent before retrying',
       )
     }
-    if (!receipt.replayed) {
-      this.refreshAll()
-      if (this.opt.mode.send === 'self') this.kv.put('selfConfirmed', true)
-    }
+    if (!receipt.replayed) this.refreshAll()
     report(
       receipt.replayed ? 'Already accepted by Gmail · retry acknowledged' : 'Gmail accepted the submission',
-      !receipt.replayed,
     )
     return new Response(null, { headers: securityHeaders })
   }
@@ -790,7 +763,7 @@ export class Pilot {
   }
   private async command(n: Tag | undefined, cmd: string, multi: boolean) {
     this.current()
-    if (this.opt.mode.drafts && this.opt.writable && (cmd === 'Sync' || cmd === 'FolderSync')) {
+    if (cmd === 'Sync' || cmd === 'FolderSync') {
       const version = this.opt.protocol
       const repeat = cmd === 'Sync' && !n ? this.kv.get<string[]>('lastFolders') : undefined
       if (observeDrafts(this.kv, version, cmd === 'Sync' ? n : undefined, repeat))
@@ -800,13 +773,6 @@ export class Pilot {
         )
     }
     if (cmd === 'FolderSync') return this.hierarchy(n!)
-    if (cmd === 'Settings') {
-      const root = basic(cmd, n!, { ...newState(), mailbox: this.opt.email })
-      const account = sub(sub(sub(sub(root, 'UserInformation'), 'Get'), 'Accounts'), 'Account')
-      const disabled = sub(account, 'SendDisabled')
-      if (disabled && this.opt.writable && this.opt.mode.send !== 'off') disabled.value = '0'
-      return reply(root)
-    }
     if (isCompose(cmd)) return this.compose(n!)
     if (cmd === 'Sync') {
       // An empty Sync is meaningful only after a successful Sync. A

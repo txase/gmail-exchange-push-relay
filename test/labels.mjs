@@ -45,9 +45,7 @@ export async function labelRoundTrip({ kv, box, send, sync, part, control, oldFo
     history = 710,
     writes = 0,
     extra = 0
-  const names = await control('label-names')
-  const code = Object.keys(names).find((k) => names[k] === 'Home/Trips')
-  assert(code)
+  const code = 'Label #'
   globalThis.fetch = async (url, opts) => {
     const u = new URL(url)
     if (u.origin === 'https://gmail.googleapis.com' && u.pathname.endsWith('/me/history')) {
@@ -103,7 +101,6 @@ export async function labelRoundTrip({ kv, box, send, sync, part, control, oldFo
       extra = scenario === 'during paging' ? 11 : 0
       kv.data.clear()
       for (const [k, v] of initial) kv.put(k, v)
-      kv.put('pilot', { ...kv.get('pilot'), organize: true })
       kv.put('history', String(history))
       writes = 0
       assert.equal(next(inbox), Number(inboxKey))
@@ -176,7 +173,7 @@ export async function labelRoundTrip({ kv, box, send, sync, part, control, oldFo
       assert(view(inbox).state.messages.some((m) => m.id === newInboxId && m.read))
       assert.equal(view(b).state.messages.length, extra)
       assert.equal(writes, 2)
-      assert.equal((await control('health')).backup.count, 29)
+      assert.equal(kv.get('unreadReceipt').count, 29)
     }
   } finally {
     globalThis.fetch = capture

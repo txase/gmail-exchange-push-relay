@@ -6,53 +6,16 @@ import { page, sub, get, all, encode, query } from '../src/codec.ts'
 import { audience } from '../src/google.ts'
 const Q = page(15),
   C = page(21)
-export async function pilot({ a, b, origin, owner, headers, receipt, push, project }) {
-  const { request, box, user } = a
+export async function pilot({ a, b, origin, owner, push, project }) {
+  const { request, box } = a
   const stats = async () => (await fetch(origin + '/__trialStats')).json()
-  for (const mode of ['start', 'paging', 'unpage'])
-    assert.equal(
-      (
-        await fetch(origin + '/owner/scroll', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ user, mode }),
-        })
-      ).status,
-      400,
-    )
-  const opts = { box, user, mode: 'trial', limit: 50, organize: false, drafts: false, send: 'off' }
-  const setting = (data) => owner('pilot', { ...opts, ...data })
-  const denied = async (payload, status) => {
-    const r = await fetch(origin + '/owner/pilot', { method: 'POST', headers, body: JSON.stringify(payload) })
-    assert.equal(r.status, status)
-  }
-  await denied({ ...opts, user: b.user }, 400)
-  await denied({ ...opts, organize: true }, 409)
+
   const compact = Buffer.from([141, 16, 0, 0, 1, 65, 0, 0]).toString('base64')
   assert.equal(query(new URL('https://localhost/?' + compact)).cmd, 'Search')
   const baseline = await a.capabilities()
-  assert(!baseline.get('MS-ASProtocolCommands').includes('Search'))
-  const scope = (inboxPushOnly) => owner('pilot', { box, user, mode: 'push', inboxPushOnly })
-  await denied({ box, user, mode: 'push', inboxPushOnly: true }, 409)
-  const preview = await setting({})
-  const readOnly = await a.capabilities()
-  assert(readOnly.get('MS-ASProtocolCommands').includes('Search'))
-  assert(!readOnly.get('MS-ASProtocolCommands').includes('SendMail'))
-  assert.equal(preview.pilot.user, user)
-  assert.equal(preview.pilot.inboxPushOnly, false)
-  await denied({ box, user: b.user, mode: 'push', inboxPushOnly: true }, 400)
-  await denied({ box, user, mode: 'push', inboxPushOnly: 'false' }, 400)
-  const restricted = await scope(true)
-  assert.deepEqual(restricted.pilot, { ...preview.pilot, inboxPushOnly: true })
-  assert.equal((await setting({})).pilot.inboxPushOnly, true)
-  assert.equal((await owner('health', { box })).pilot.inboxPushOnly, true)
-  assert.equal((await scope(false)).pilot.inboxPushOnly, false)
-  console.log(
-    'PASS push scope persists on paired login, validates owner input and leaves mail access unchanged',
-  )
-  assert.equal(preview.pilot.send, 'off')
-  assert(!preview.pilot.ready)
-  assert.deepEqual(preview.backup, receipt)
+  assert(baseline.get('MS-ASProtocolCommands').includes('Search'))
+  assert(baseline.get('MS-ASProtocolCommands').includes('SendMail'))
+  assert.equal(baseline.get('MS-ASProtocolVersions'), '14.1,16.0')
   const folders = (key) => request(F('FolderSync', F('SyncKey', key)))
   const fromStandard = await folders(1)
   assert.equal(get(fromStandard, 'Status'), '1')
@@ -60,7 +23,7 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
   assert(!newFolders.some((f) => get(f, 'DisplayName') === 'Inbox' || get(f, 'ServerId') === '2'))
   assert(newFolders.some((f) => get(f, 'DisplayName') === 'Archive'))
   const staleStandard = await request(
-    A('Sync', A('Collections', A('Collection', A('SyncKey', a.key), A('CollectionId', '2')))),
+    A('Sync', A('Collections', A('Collection', A('SyncKey', '90001'), A('CollectionId', '2')))),
   )
   assert.equal(get(sub(sub(staleStandard, 'Collections'), 'Collection'), 'Status'), '3')
   const tree = await folders(0)
@@ -77,10 +40,7 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
     receipts = folder('Receipts'),
     draft = folder('Drafts')
   assert.equal(inbox, '2')
-  const names = await owner('label-names', { box })
-  assert.deepEqual(Object.values(names).sort(), ['Home/Trips', 'Projects', 'Projects/Receipts'])
-  assert(Object.keys(names).every((code) => /^Label #[A-F0-9]{8}$/.test(code)))
-  assert.deepEqual(await owner('label-names', { box: b.box }), {})
+
   assert.equal(
     get(
       adds.find((x) => get(x, 'DisplayName') === 'Receipts'),
@@ -96,7 +56,7 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
     folder('Home'),
   )
   assert.equal(get(sub(await folders(get(tree, 'SyncKey')), 'Changes'), 'Count'), '0')
-  assert.equal(get(sub(await b.request(F('FolderSync', F('SyncKey', 0))), 'Changes'), 'Count'), '1')
+  assert.equal(get(sub(await b.request(F('FolderSync', F('SyncKey', 0))), 'Changes'), 'Count'), '7')
   const keys = {}
   const sync = async (f, ops = [], more = []) => {
     const response = await request(
@@ -179,16 +139,6 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
     )
   const del = (id) => A('Delete', A('ServerId', id))
   const change = (id, ...tags) => A('Change', A('ServerId', id), A('ApplicationData', ...tags))
-  assert.equal(get(await move(recent, inbox, archive), 'Status'), '5')
-  const afterArchive = await sync(archive)
-  assert.equal(get(afterArchive, 'CollectionId'), archive)
-  assert(!sub(afterArchive, 'Commands'))
-  const afterInbox = await sync(inbox)
-  assert.equal(get(afterInbox, 'CollectionId'), inbox)
-  assert(!sub(afterInbox, 'Commands'))
-  assert.deepEqual((await stats()).items.recent, ['INBOX', 'UNREAD', 'Label_1', 'Label_2'])
-  const previewDel = await sync(inbox, [del(second)], [A('DeletesAsMoves', 1)])
-  assert.equal(get(sub(sub(previewDel, 'Responses'), 'Delete'), 'Status'), '6')
   assert.deepEqual((await stats()).changes, [])
   const search = Q(
     'Search',
@@ -207,7 +157,10 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
   const hit = await request(I('ItemOperations', I('Fetch', Q('LongId', longId))))
   assert.equal(get(sub(sub(sub(hit, 'Response'), 'Fetch'), 'Properties'), 'Subject'), 'invoice old')
   assert.equal(encode(Q('LongId'))[6], 0x18)
-  const latestActivity = async () => (await owner('health', { box })).events[0]
+  const latestActivity = async () => {
+    const h = await owner('health', { box })
+    return { ...h.events[0], find: h.fixture.find }
+  }
   const scoped = Q(
     'Search',
     Q(
@@ -244,7 +197,7 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
   )
   await request(rejectedSearch)
   assert.equal((await latestActivity()).note, 'Mailbox · Store status 2')
-  assert.doesNotMatch(readOnly.get('MS-ASProtocolCommands'), /Find|ResolveRecipients/)
+  assert.doesNotMatch(baseline.get('MS-ASProtocolCommands'), /Find|ResolveRecipients/)
   const prior = await latestActivity()
   await request(scoped, 501, undefined, undefined, {
     command: 'ResolveRecipients',
@@ -269,12 +222,12 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
     stats,
     activity: latestActivity,
     recent,
-    report: async () => (await owner('health', { box })).search,
+    report: async () => (await owner('health', { box })).fixture.search,
   })
   const diagnostics = await owner('health', { box })
   assert.doesNotMatch(JSON.stringify(diagnostics), /lighthouse|PrivateCommand|overquota|marker/i)
-  assert.equal(diagnostics.timings.length, 6)
-  const paused = diagnostics.timings.at(-1)
+  assert.equal(diagnostics.fixture.timings.length, 6)
+  const paused = diagnostics.fixture.timings.at(-1)
   assert.equal(paused.errors, 1)
   assert.equal(paused.units, 0)
   assert.equal(paused.sameId, true)
@@ -283,7 +236,7 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
   console.log('PASS older Inbox search, combined IDs, paired-only redacted search diagnostics')
   assert.equal(encode(C('MIME'))[6], 0x10)
   console.log(
-    'PASS isolated trial folders, virtual and real parents, archived mail, drafts, scoped attachments, preview protection, server search and long ID',
+    'PASS isolated folders, virtual and real parents, archived mail, drafts, scoped attachments, server search and long ID',
   )
   const raw = (to = 'one@example.org') =>
     Buffer.from(
@@ -293,30 +246,22 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
     )
   const submit = (id, bytes, cmd = 'SendMail', ...rest) =>
     C(cmd, C('ClientId', id), C('SaveInSentItems'), ...rest, { ...C('MIME'), opaque: bytes })
-  const disabled = await request(submit('off', raw()))
-  assert(get(disabled, 'Status'))
-  assert.equal((await stats()).sent.length, 0)
-  await denied({ ...opts, send: 'on' }, 409)
-  const diagnostic = async () => (await owner('health', { box })).pilot.draftStatus
-  assert.equal(await diagnostic(), undefined)
-  await setting({ organize: true, drafts: true, send: 'off' })
-  assert.deepEqual(await diagnostic(), {})
+  const diagnostic = async () => (await owner('health', { box })).fixture.draftStatus
   const offered = await a.capabilities()
   assert.equal(offered.get('MS-ASProtocolVersions'), '14.1,16.0')
-  assert(!offered.get('MS-ASProtocolCommands').includes('SendMail'))
-  const observed = await diagnostic()
-  assert(observed.optionsAt && !observed.version)
+  assert(offered.get('MS-ASProtocolCommands').includes('SendMail'))
+
   const withProtocol = (n, protocol) => request(n, 200, undefined, undefined, protocol)
   await withProtocol(F('FolderSync', F('SyncKey', get(tree, 'SyncKey'))), {
     header: '14.1',
     headers: (h) => {
       assert.equal(h.get('MS-ASProtocolVersions'), '14.1,16.0')
       assert(!h.has('X-MS-RP'))
-      assert(!h.get('MS-ASProtocolCommands').includes('SendMail'))
+      assert(h.get('MS-ASProtocolCommands').includes('SendMail'))
     },
   })
   assert.equal((await diagnostic()).version, '14.1')
-  assert(!(await diagnostic()).folderAt)
+
   const draftSync = (key, ...ops) =>
     A(
       'Sync',
@@ -383,9 +328,7 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
   assert.equal((await stats()).changes.at(-1), 'draft POST')
   assert.equal((await stats()).sent.length, 0)
   assert(!JSON.stringify(await owner('health', { box })).includes('private-'))
-  assert(!(await owner('health', { box: b.box })).pilot)
-  assert(get(await request(submit('draft-only', raw())), 'Status'))
-  assert.equal((await stats()).sent.length, 0)
+
   const body = B('Body', B('Type', 2), B('Data', '<p>private-text</p>'))
   const testAdd = (id, ...other) => A('Add', A('ClientId', id), A('ApplicationData', body, ...other))
   const outcome = async (op, expected, reason) => {
@@ -476,9 +419,7 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
   assert.equal((await stats()).draftAttempts, attempts + 5)
   assert.equal((await stats()).sent.length, 0)
   assert(!JSON.stringify(await owner('health', { box })).includes('private-'))
-  console.log(
-    'PASS ActiveSync 16.0 recipient-free MIME Add, safe format labels and precise rejection with sending off',
-  )
+  console.log('PASS ActiveSync 16.0 recipient-free MIME Add, safe format labels and precise rejection')
   const beforeEdits = await stats()
   const upload = (key, ...ops) => {
     const n = draftSync(key, ...ops)
@@ -632,12 +573,7 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
     assert(!sub(result, 'Responses'))
     assert.equal((await diagnostic()).removal.note, 'Old Mail ID retired · Gmail draft kept')
   }
-  await setting({ drafts: false })
-  assert.equal(await diagnostic(), undefined)
-  const draftOnly = await setting({ drafts: true })
-  assert(!('matchDrafts' in draftOnly.pilot) && !('editTest' in draftOnly.pilot))
-  await denied({ ...opts, mode: 'test-edit' }, 400)
-  assert(!(await a.capabilities()).get('MS-ASProtocolCommands').includes('SendMail'))
+
   await sync(draft)
   const matching = await stats()
   const draftRequest = (which, n, extra = '') => {
@@ -709,21 +645,12 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
   await sync(draft)
   await normal('b', 4)
   assert.match((await diagnostic()).save.editNote, /Ambiguous draft history/)
-  await normal('c', 1)
-  await setting({ drafts: false })
-  assert.equal(await diagnostic(), undefined)
-  await setting({ drafts: true })
-  await sync(draft)
-  const beforeSending = await normal('c', 2)
-  assert.equal((await diagnostic()).save.editNote, 'Tracking new draft')
+  const beforeSending = await normal('c', 1)
   const separateCopies = await stats()
-  assert.deepEqual(separateCopies.changes.slice(protectedCopies.changes.length), Array(5).fill('draft POST'))
-  assert.deepEqual(Object.entries(separateCopies.drafts).slice(0, -5), Object.entries(protectedCopies.drafts))
+  assert.deepEqual(separateCopies.changes.slice(protectedCopies.changes.length), Array(4).fill('draft POST'))
+  assert.deepEqual(Object.entries(separateCopies.drafts).slice(0, -4), Object.entries(protectedCopies.drafts))
   assert.equal(separateCopies.sent.length, 0)
-  console.log(
-    'PASS changed recipients, ambiguity, live draft deletion blocked, draft disable and re-enable isolation',
-  )
-  const enabled = await setting({ organize: true, drafts: true, send: 'self' })
+  console.log('PASS changed recipients, ambiguity, live draft deletion blocked')
   const editWithSending = async (previous, n) => {
     await sync(draft)
     const edited = await normal('c', n)
@@ -734,16 +661,14 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
     await sync(draft)
     return edited
   }
-  const duringSelf = await editWithSending(beforeSending, 3)
+  const beforeSubmit = await editWithSending(beforeSending, 3)
   const available = await a.capabilities()
   assert(available.get('MS-ASProtocolCommands').includes('SendMail'))
   assert(available.get('MS-ASProtocolVersions').includes('16.0'))
-  assert(!(await b.capabilities()).get('MS-ASProtocolVersions').includes('16.0'))
-  await denied({ ...opts, send: 'on' }, 409)
-  assert(enabled.pilot.ready)
-  assert.equal(enabled.pilot.send, 'self')
-  assert.equal(enabled.pilot.sendStatus, undefined)
-  const sendStatus = async () => (await owner('health', { box })).pilot.sendStatus
+  assert((await b.capabilities()).get('MS-ASProtocolVersions').includes('16.0'))
+  const sendStatus = async () => ({
+    result: (await owner('health', { box })).events.find((e) => e.action === 'SendMail').note,
+  })
   await withProtocol(F('FolderSync', F('SyncKey', get(tree, 'SyncKey'))), {
     header: '16.0',
     headers: (h) => {
@@ -757,7 +682,7 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
     get(sub(sub(sub(sub(settings, 'UserInformation'), 'Get'), 'Accounts'), 'Account'), 'SendDisabled'),
     '0',
   )
-  assert(get(await request(submit('not-self', raw('other@example.org'))), 'Status'))
+
   assert(
     get(
       await request(submit('wrong-from', Buffer.from(raw().toString().replace('One <one', 'One <bad')))),
@@ -765,20 +690,14 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
     ),
   )
   assert.equal((await stats()).sent.length, 0)
-  assert(get(await request(submit('off', raw())), 'Status'))
+
   const withCc = Buffer.from(raw().toString().replace('Subject:', 'Cc: copy@example.org\r\nSubject:'))
-  assert(get(await request(submit('cc-blocked', withCc)), 'Status'))
-  const blockedSend = await sendStatus()
-  assert.equal(blockedSend.result, 'Blocked before Gmail · Cc present')
-  assert.equal(blockedSend.acceptedAt, undefined)
-  assert(!JSON.stringify(blockedSend).includes('@'))
-  assert.equal((await owner('health', { box })).pilot.selfConfirmed, false)
-  const first = submit('one', raw())
+
   const [top, ...bodyParts] = raw().toString().split('\r\n\r\n')
   const outgoingBody = bodyParts.join('\r\n\r\n')
   const phoneHeaders = top
     .replaceAll('\r\n', '\n')
-    .replace('To: one@example.org', 'To: "Example, One" <one@example.org>')
+    .replace('To: one@example.org', 'To: "Example, One" <recipient@example.org>')
   const iphone = submit(
     'one',
     Buffer.from(phoneHeaders + '\n\n' + outgoingBody),
@@ -787,38 +706,24 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
   )
   assert.equal(await withProtocol(iphone, { header: '16.0' }), null)
   const accepted = await sendStatus()
-  assert.equal(accepted.version, '16.0')
-  assert.equal(accepted.command, 'SendMail')
   assert.equal(accepted.result, 'Gmail accepted the submission')
-  assert(accepted.time)
-  assert.equal(accepted.acceptedAt, accepted.time)
   assert(!JSON.stringify(accepted).match(/Example|example.org|Sample|Hello|dGVzdA/))
   const submitted = (await stats()).sent[0].raw
-  assert(submitted.startsWith('From: one@example.org\r\nTo: one@example.org\r\n'))
+  assert(submitted.startsWith('From: one@example.org\r\nTo: "Example, One" <recipient@example.org>'))
   assert.equal(submitted.slice(submitted.indexOf('\r\n\r\n') + 4), outgoingBody)
   console.log(
-    'PASS iPhone LF send with quoted recipient, exact attachment bytes, private status and capability refresh',
+    'PASS first iPhone send to an external address with LF headers, exact attachment bytes, private status and capability refresh',
   )
-  assert.equal(await request(first), null)
+  assert.equal(await request(iphone), null)
   assert.equal((await stats()).sent.length, 1)
   assert.match((await sendStatus()).result, /Already accepted/)
   const withBcc = Buffer.from(raw().toString().replace('Subject:', 'Bcc: hidden@example.org\r\nSubject:'))
   assert(get(await request(submit('one', withBcc)), 'Status'))
-  const sameId = await sendStatus()
-  assert.equal(sameId.acceptedAt, accepted.time)
-  assert.match(sameId.result, /Bcc present.*earlier request with this ID/)
-  assert(get(await request(submit('unrelated', raw('other@example.org'))), 'Status'))
-  const otherId = await sendStatus()
-  assert.equal(otherId.acceptedAt, accepted.time)
-  assert.equal(otherId.result, 'Blocked before Gmail · could not verify To as the connected address')
-  assert(!JSON.stringify([sameId, otherId]).match(/@|unrelated|hidden|Sample/))
-  assert.equal(await request(first), null)
+  assert.match((await sendStatus()).result, /earlier request with this ID/)
+  assert.equal(await request(iphone), null)
   assert.equal((await stats()).sent.length, 1)
-  assert.equal((await sendStatus()).acceptedAt, accepted.time)
-  console.log(
-    'PASS prior self-send stays confirmed after blocked requests, retry correlation and no duplicate send',
-  )
-  assert.equal((await owner('health', { box })).pilot.selfConfirmed, true)
+  console.log('PASS changed retry blocked, no duplicate send')
+
   assert((await stats()).sent[0].raw.includes('dGVzdA=='))
   const source = C('Source', C('FolderId', inbox), C('ItemId', recent))
   assert.equal(await request(submit('reply', raw(), 'SmartReply', source)), null)
@@ -835,16 +740,15 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
   assert.match((await sendStatus()).result, /Previous attempt blocked or unconfirmed/)
   assert.equal((await stats()).sent.length, 4)
   console.log(
-    'PASS MIME and attachment submission, self-only guard, identity, smart replies/forwards, retries and ambiguous submission suppression, mock transport only',
+    'PASS MIME and attachment submission, identity, smart replies/forwards, retries and ambiguous submission suppression, mock transport only',
   )
-  await setting({ organize: true, drafts: true, send: 'on' })
-  assert.equal(await sendStatus(), undefined)
-  await editWithSending(duringSelf, 4)
-  console.log('PASS automatic draft matching survives self-only and full sending, without extra permissions')
-  assert(get(await request(submit('not-self', raw('other@example.org'))), 'Status'))
+  await editWithSending(beforeSubmit, 4)
+  console.log('PASS automatic draft matching across sends')
+  assert.equal(await request(submit('fresh-external', raw('other@example.org'))), null)
+  assert((await stats()).sent.at(-1).raw.includes('To: other@example.org'))
   assert.equal(await request(submit('fresh', withCc, 'SmartReply', source)), null)
-  assert.equal((await stats()).sent.length, 5)
-  assert((await stats()).sent[4].raw.includes('Cc: copy@example.org'))
+  assert.equal((await stats()).sent.length, 6)
+  assert((await stats()).sent[5].raw.includes('Cc: copy@example.org'))
   assert.equal(get(await move(find(old, 'unlabelled'), archive, projects), 'Status'), '3')
   assert.deepEqual((await stats()).items.unlabelled, ['Label_1'])
   const create = A(
@@ -920,13 +824,15 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
   assert.match(log[2].note, /1 new to Inbox snapshot · 1 unread/)
   assert(!JSON.stringify(log).includes('arrival'))
   assert(!JSON.stringify(log).includes(keys[inbox]))
-  assert.equal((await owner('health', { box: b.box })).delivery, undefined)
+  assert(
+    !(await owner('health', { box: b.box })).delivery.some((e) => e.note.includes('1 new to Inbox snapshot')),
+  )
   await sync(inbox)
   assert.match((await delivery())[0].note, /Mail returned key after/)
   console.log('PASS signed push, Inbox Ping, actual unread Add and subsequent phone key isolated per mailbox')
-  assert.deepEqual((await owner('health', { box })).backup, receipt)
+
   await fetch(origin + '/__trialExpand')
-  await setting({ limit: 100 })
+
   keys[inbox] = 0
   await sync(inbox)
   const window = []
@@ -937,28 +843,12 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
   }
   assert.equal(window.length, 36)
   assert.equal(new Set(window).size, 36)
-  console.log(
-    'PASS multi-folder convergence, 36 Inbox items independent of other folder limits and blocked Outbox retries after widening permissions',
-  )
-  // Rebuilding a stable Inbox keeps Archive and the hierarchy intact.
-  const oldTree = await folders(get(tree, 'SyncKey'))
-  const oldSync = keys[inbox]
-  await owner('reload', { user })
-  assert.equal(get(sub(await folders(get(oldTree, 'SyncKey')), 'Changes'), 'Count'), '0')
-  const staleAfterReload = await request(
-    A('Sync', A('Collections', A('Collection', A('SyncKey', oldSync), A('CollectionId', inbox)))),
-  )
-  assert.equal(get(sub(sub(staleAfterReload, 'Collections'), 'Collection'), 'Status'), '3')
-  assert.equal((await owner('health', { box })).pilot.ready, false)
+  console.log('PASS multi-folder convergence and 36 initial Inbox items')
+
   const retained = (await owner('health', { box })).events
   assert.equal(retained.length, 50)
   assert(retained.every((e) => Object.keys(e).sort().join(',') === 'action,note,time'))
   await historyLimits()
-  await exerciseInbox({ folder: inbox, a, owner, stats, origin })
-  await setting({ mode: 'off' })
-  assert.equal(get(sub(await folders(0), 'Changes'), 'Count'), '1')
-  await request(submit('closed', raw()), 403)
-  assert.equal((await stats()).sent.length, 5)
   await exerciseInbox({
     folder: '2',
     a,
@@ -967,6 +857,4 @@ export async function pilot({ a, b, origin, owner, headers, receipt, push, proje
     origin,
     notify: async () => assert.equal(await push(audience, project, 601), 204),
   })
-  assert.deepEqual((await owner('health', { box })).backup, receipt)
-  console.log('PASS trial Ping, new message sync, preserved unread backup, Inbox-only rollback')
 }

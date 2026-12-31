@@ -37,7 +37,7 @@ const m = new Miniflare(
           assert.equal(body.get('code_verifier'), 'verifier')
         } else assert.equal(body.get('refresh_token'), 'refreshtest')
         return Response.json({
-          scope: 'https://www.googleapis.com/auth/gmail.readonly',
+          scope: 'https://www.googleapis.com/auth/gmail.modify',
           access_token: body.has('code') ? 'first' : 'second',
           refresh_token: 'refreshtest',
           expires_in: 3600,
@@ -53,7 +53,7 @@ const m = new Miniflare(
       if (url.pathname.endsWith('/watch')) {
         const watch = await req.json()
         assert.equal(watch.topicName, 'projects/relay-fixture/topics/gmail-relay')
-        assert.deepEqual(watch.labelIds, ['INBOX', 'UNREAD'])
+        assert.equal(watch.labelIds, undefined)
         return Response.json({ expiration: String(Date.now() + 86400000) })
       }
       if (url.pathname.endsWith('/messages')) {

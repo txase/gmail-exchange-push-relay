@@ -71,7 +71,7 @@ export class SendFailure extends Error {
   }
 }
 
-function prepareSend(raw: Buffer, email: string, self: boolean) {
+function prepareSend(raw: Buffer, email: string) {
   const m = split(raw)
   const from = m.headers.filter((h) => h.name === 'from')
   if (from.length > 1 || (from.length && !matchesMailbox(from[0].value, email)))
@@ -81,18 +81,8 @@ function prepareSend(raw: Buffer, email: string, self: boolean) {
   )
   const recipients = m.headers.filter((h) => ['to', 'cc', 'bcc'].includes(h.name) && h.value)
   if (!recipients.length) throw new SendFailure('Missing recipient')
-  if (self) {
-    const cc = recipients.some((h) => h.name === 'cc')
-    const bcc = recipients.some((h) => h.name === 'bcc')
-    if (cc && bcc) throw new SendFailure('Blocked before Gmail · Cc and Bcc present')
-    if (cc) throw new SendFailure('Blocked before Gmail · Cc present')
-    if (bcc) throw new SendFailure('Blocked before Gmail · Bcc present')
-    if (recipients.length !== 1) throw new SendFailure('Blocked before Gmail · multiple To fields')
-    if (!matchesMailbox(recipients[0].value, email))
-      throw new SendFailure('Blocked before Gmail · could not verify To as the connected address')
-  }
-  const kept = m.headers.filter((h) => h.name !== 'from' && (!self || !['to', 'cc', 'bcc'].includes(h.name)))
-  return assemble(['From: ' + email, ...(self ? ['To: ' + email] : []), ...kept.map((h) => h.line)], m.body)
+  const kept = m.headers.filter((h) => h.name !== 'from')
+  return assemble(['From: ' + email, ...kept.map((h) => h.line)], m.body)
 }
 function bytes(n: Tag) {
   check(!n.children.length && !(n.opaque && n.value))
@@ -277,7 +267,7 @@ async function once(
   if (ctx.active()) kv.put(name, result)
   return result
 }
-export async function submit(ctx: Outbox, n: Tag, source: Message | undefined, self: boolean) {
+export async function submit(ctx: Outbox, n: Tag, source: Message | undefined) {
   const id = get(n, 'ClientId')
   let input: Buffer
   try {
@@ -293,7 +283,7 @@ export async function submit(ctx: Outbox, n: Tag, source: Message | undefined, s
     )
     check(!sub(n, 'AccountId') || (all(n, 'AccountId').length === 1 && get(n, 'AccountId') === '1'))
     check(!sub(n, 'Forwardees'))
-    input = prepareSend(bytes(mime), ctx.email, self)
+    input = prepareSend(bytes(mime), ctx.email)
   } catch (e) {
     if (e instanceof SendFailure) throw e
     throw new SendFailure('Unsupported outgoing message')

@@ -4,7 +4,6 @@ import { gmail, TooLarge, GmailNotFound } from './google.ts'
 import {
   A,
   flagTag,
-  confirmRead,
   B,
   E,
   I,
@@ -132,31 +131,6 @@ export function reconcile(s: State, listing: Awaited<ReturnType<typeof snapshot>
     }
   }
   s.flagsTracked = true
-}
-// Project only message IDs for the owner's recovery file. Reject incomplete
-// listings rather than presenting a truncated backup as complete.
-export async function unreadInbox(token: string) {
-  const ids = new Set<string>()
-  let page = ''
-  for (let i = 0; i < 8; i++) {
-    const r = await gmail<{
-      messages?: { id: string }[]
-      nextPageToken?: string
-      resultSizeEstimate?: number
-    }>(
-      token,
-      'messages?labelIds=INBOX&labelIds=UNREAD&maxResults=500&fields=messages(id),resultSizeEstimate,nextPageToken' +
-        (page ? '&pageToken=' + encodeURIComponent(page) : ''),
-    )
-    if (!r.messages && r.resultSizeEstimate !== 0) throw Error('Missing unread result')
-    for (const m of r.messages ?? []) {
-      if (!/^[a-zA-Z0-9_-]{1,80}$/.test(m.id) || ids.has(m.id)) throw Error('Invalid or shifting listing')
-      ids.add(m.id)
-    }
-    if (!r.nextPageToken) return [...ids]
-    page = r.nextPageToken
-  }
-  throw Error('Unread recovery file too large')
 }
 function fileRef(m: Message, i: number) {
   return 'g' + (m.label ? m.folder + '.' : '') + m.created + '-' + i
@@ -495,7 +469,6 @@ export class Reader {
       body = bodyData(
         { ...m, body: (text || clean(mail.snippet) || 'Open Gmail to view this message.') + fallback },
         { ...opt, type: opt.type === 4 ? 1 : opt.type },
-        { left: this.remaining },
       )
     }
     const to = header(p, 'to') || (m.label === 'DRAFT' ? '' : email)
@@ -564,108 +537,6 @@ export class Reader {
     )
   }
 }
-// The only Gmail message mutation. The remote ID comes from the mailbox
-// mapping, never from the client. Fetching a body does not call this code.
-type Labels = { id: string; labelIds?: string[] }
-async function setRead(token: string, m: Message, read: boolean, active: () => boolean) {
-  const path = endpoint(m)
-  const before = await gmail<Labels>(token, path + '?format=minimal&fields=id,labelIds')
-  if (before.id !== m.remote || !before.labelIds?.includes('INBOX')) return 8
-  if (before.labelIds.includes('UNREAD') === read) {
-    if (!active()) throw Error('Connection changed')
-    const after = await gmail<Labels>(
-      token,
-      path + '/modify?fields=id,labelIds',
-      read ? { removeLabelIds: ['UNREAD'] } : { addLabelIds: ['UNREAD'] },
-    )
-    if (after.id !== m.remote || !after.labelIds || after.labelIds.includes('UNREAD') === read)
-      throw Error('Unconfirmed read status')
-  }
-  return 1
-}
-
-// A command must refer to a message delivered to this login with a
-// post-consent key. Never turn earlier device state into Gmail writes.
-export async function applyReadChanges(
-  n: Tag,
-  s: State,
-  c: Client,
-  writeAfter: number,
-  token: () => Promise<string>,
-  active: () => boolean,
-  results: Map<Tag, number>,
-) {
-  const collections = sub(n, 'Collections')
-  const inbox = sub(collections, 'Collection')
-  const commands = sub(inbox, 'Commands')
-  const key = Number(get(inbox, 'SyncKey'))
-  if (
-    n.page !== 0 ||
-    all(n, 'Collections').length !== 1 ||
-    !collections ||
-    collections.page !== 0 ||
-    collections.children.length !== 1 ||
-    !inbox ||
-    inbox.page !== 0 ||
-    all(inbox, 'CollectionId').length !== 1 ||
-    get(inbox, 'CollectionId') !== '2' ||
-    all(inbox, 'SyncKey').length !== 1 ||
-    !commands ||
-    commands.page !== 0 ||
-    all(inbox, 'Commands').length !== 1 ||
-    !Number.isSafeInteger(key) ||
-    key <= writeAfter ||
-    key <= 1 ||
-    key > s.rev ||
-    key < s.floor ||
-    c.keys['2'] !== key ||
-    c.delivered?.key !== key
-  )
-    return
-  const changes = all(commands, 'Change')
-  // At most two requests per change, leaving room for bodies and OAuth
-  // refresh within a single Free invocation. Never partially accept a bulk edit.
-  if (changes.length > 16) return
-  for (const op of changes) {
-    const id = get(op, 'ServerId'),
-      app = sub(op, 'ApplicationData'),
-      flag = sub(app, 'Read')
-    if (
-      op.page !== 0 ||
-      op.children.length !== 2 ||
-      sub(op, 'ServerId')?.page !== 0 ||
-      app?.page !== 0 ||
-      app.children.length !== 1 ||
-      flag?.page !== 2 ||
-      flag.children.length ||
-      (flag.value !== '0' && flag.value !== '1') ||
-      changes.some((x) => x !== op && get(x, 'ServerId') === id)
-    )
-      continue
-    const m = s.messages.find((x) => x.id === id && x.folder === '2')
-    if (!m || !c.delivered.ids.includes(id)) continue
-    const read = flag.value === '1'
-    if (m.rev > key) {
-      results.set(op, m.read === read ? 1 : 7)
-      continue
-    }
-    if (!active()) throw Error('Connection changed')
-    try {
-      const status = await setRead(await token(), m, read, active)
-      if (!active()) throw Error('Connection changed')
-      if (status === 1 && m.read !== read) {
-        m.read = read
-        m.rev = ++s.rev
-        confirmRead(c, m, key)
-      }
-      results.set(op, status)
-    } catch (e) {
-      if (!(e instanceof GmailNotFound)) throw e
-      results.set(op, 8)
-    }
-  }
-}
-
 export async function gmailSync(
   n: Tag | undefined,
   s: State,
@@ -689,7 +560,6 @@ export async function gmailSync(
       return node
     },
     results,
-    undefined,
     findHit,
   )
   if (draftFields && results?.size) {

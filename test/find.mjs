@@ -79,7 +79,7 @@ export async function exerciseFind({
     assert.equal(get(response, 'Store'), 'Mailbox')
     return response
   }
-  await b.request(query(), 403)
+  assert((await b.capabilities()).get('MS-ASProtocolCommands').includes('Search'))
   const before = (await stats()).changes
   const originalKey = keys[inbox]
   let previous

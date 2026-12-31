@@ -109,15 +109,12 @@ for (const [raw, reason] of [
 for (const raw of [
   'From:\r\nTo: one@example.org\r\n\r\nbody',
   'To: one@example.org\r\nSubject: mixed\n\nbody',
-  'To: one@example.org\nBcc: other@example.org\n\nbody',
-  'To: one@example.org\nCc: other@example.org\n\nbody',
-  'To: one@example.org\nTo: other@example.org\n\nbody',
   'To: one@example.org\nResent-To: other@example.org\n\nbody',
   'From: other@example.org\nTo: one@example.org\n\nbody',
   'Sender: one@example.org\r\nTo: one@example.org\r\n\r\nbody',
 ]) {
   await assert.rejects(
-    submit(ctx, C('SendMail', C('ClientId', 'send'), C('MIME', raw)), undefined, true),
+    submit(ctx, C('SendMail', C('ClientId', 'send'), C('MIME', raw)), undefined),
     (e) => e instanceof SendFailure && !e.message.includes('@'),
   )
 }
