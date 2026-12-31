@@ -1017,6 +1017,22 @@
       .mail-account .warning {
         color: #9d4115;
       }
+      .troubleshooting {
+        margin: -4px 0 16px;
+        font-size: 14px;
+      }
+      .troubleshooting summary {
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .troubleshooting ol {
+        padding-left: 20px;
+        margin: 10px 0;
+        color: var(--muted);
+      }
+      .troubleshooting li + li {
+        margin-top: 6px;
+      }
       .mail-account .remedy {
         margin: 0 0 16px;
       }
@@ -1301,7 +1317,7 @@
             <h1 id="page-title">Set up Mail Relay</h1>
             <p id="subtitle">Get Gmail push in your preferred mail app.</p>
           </div>
-          <button aria-label="Refresh activity" id="refresh">
+          <button aria-label="Refresh dashboard status" title="Refresh dashboard status" id="refresh">
             <svg><use href="#reload" /></svg><span class="wide">Refresh</span>
           </button>
         </div>
@@ -1799,7 +1815,7 @@
                 ? 'Waiting for Inbox sync'
                 : h.listening
                   ? 'Listening'
-                  : 'Paired'
+                  : 'Idle'
           small.textContent = [account?.email, status, h?.lastSync && 'Last sync ' + dateTime(h.lastSync)]
             .filter(Boolean)
             .join(' · ')
@@ -1817,7 +1833,12 @@
           }
           const actions = document.createElement('div')
           actions.className = 'mail-actions'
-          if (d.state !== 'Expired' && !account?.health?.needsAuthorization) {
+          if (
+            d.state !== 'Expired' &&
+            account?.health &&
+            !account.health.needsAuthorization &&
+            (!h?.synced || !h.listening || (r.push && !account.health.notified))
+          ) {
             const check = document.createElement('button')
             check.textContent = d.state === 'Connected' ? 'Check push' : 'Check setup'
             check.onclick = () => {
@@ -1966,6 +1987,66 @@
           }
         }
       }
+      // All times are the relay's actual deadlines. A page may be left open
+      // between dashboard refreshes, so avoid a countdown that goes stale.
+      function scheduled(label, at) {
+        if (!at || at <= Date.now()) return ''
+        return ' ' + label + ' at ' + dateTime(at) + '.'
+      }
+      function recovery(h, push) {
+        if (!h) return { message: 'Mailbox status is unavailable. Refresh the dashboard to check again.' }
+        if (h.needsAuthorization)
+          return {
+            message:
+              'Google access needs renewal. Reconnect this Gmail address to resume delivery. Your device logins stay the same.',
+            reconnect: true,
+          }
+        const limited = h.limited || h.watchIssue === 'quota'
+        if (h.failed)
+          return {
+            message:
+              (limited
+                ? 'Google is limiting requests. The relay will retry automatically.'
+                : 'The relay couldn’t check Gmail. It will retry automatically.') +
+              scheduled('Next scheduled check', h.nextCheck) +
+              (limited ? '' : ' You can retry sooner to check for new mail.'),
+            retry: !limited,
+          }
+        if (push && (h.watchIssue || !(h.expires > Date.now()))) {
+          const active = h.expires > Date.now()
+          const state = active
+            ? 'Push is still active, but Google didn’t renew it.'
+            : 'Gmail push is unavailable. The relay checks for mail every 15 minutes.'
+          return {
+            message:
+              state +
+              (limited ? ' Google is limiting requests.' : '') +
+              (active ? '' : scheduled('Next Inbox check', h.nextCheck)) +
+              (scheduled('Automatic push retry', h.retryWatchAt) ||
+                ' The relay will retry push automatically.') +
+              (limited || active ? '' : ' You can retry sooner to restore push.'),
+            retry: !limited && !active,
+          }
+        }
+        return null
+      }
+      async function retryMailbox(box) {
+        let failure
+        try {
+          await owner('resync', { box })
+        } catch (error) {
+          failure = error
+        }
+        // A failed attempt can reveal a quota pause or expired Google grant.
+        await refresh()
+        const h = profile?.accounts.find((a) => a.id === box)?.health
+        if (!h) return
+        const issue = recovery(h, profile.push)
+        if (issue)
+          toast(issue.reconnect ? 'Google access needs renewal.' : 'Automatic retries will continue.', true)
+        else if (failure) throw failure
+        else toast(profile.push ? 'Gmail checked. Push is active.' : 'Gmail checked.')
+      }
       function showGoogle(r) {
         if (location.hash === '#resume' && !r.accounts.length) {
           editing = true
@@ -1986,23 +2067,35 @@
           <div class="mail-links"><div>Gmail push <span class="badge"></span></div><div>Mail app <span class="badge"></span></div></div>
           <p role="status" class="status-copy"></p>
           <div class="remedy" hidden></div>
+          <details class="troubleshooting" hidden>
+            <summary>View troubleshooting steps</summary>
+            <ol>
+              <li>Check the device’s network connection and open the Exchange Inbox once.</li>
+              <li>Enable Push for the account if your mail app offers it. Leave the app running in the background.</li>
+              <li>On iPhone, open Settings → Apps → Mail → Notifications → Customize Notifications. Enable Alerts for this account.</li>
+              <li>Use Check push under Devices to see whether the app is listening again.</li>
+            </ol>
+          </details>
           <details class="group"><summary><svg><use href="#pulse"/></svg>Activity</summary><div class="diag-info"></div></details>
           <details class="group"><summary><svg><use href="#settings"/></svg>Manage account</summary><p class="small"></p><div class="mail-actions"></div></details>
           `
           row.querySelector('strong').textContent = a.email
           const devices = h?.devices ?? []
           const active = h && h.expires > Date.now()
-          const reconnect = h?.needsAuthorization
+          const issue = recovery(h, r.push)
+          const reconnect = issue?.reconnect
           const listening = devices.filter((d) => d.listening).length
           const [push, mail] = row.querySelectorAll('.badge')
           push.textContent = !h
             ? 'Unknown'
             : reconnect
               ? 'Paused'
-              : !r.push
-                ? 'Polling'
-                : h.failed
-                  ? 'Check failed'
+              : h.failed
+                ? h.limited
+                  ? 'Rate limited'
+                  : 'Check failed'
+                : !r.push
+                  ? 'Polling'
                   : active
                     ? 'Active'
                     : 'Inactive'
@@ -2030,32 +2123,29 @@
                 : 'Awaiting first Gmail push'
               : 'Checks every 15 minutes',
           ].join(' · ')
-          const problem = !h
-            ? 'Could not check this mailbox. Refresh to try again.'
-            : reconnect
-              ? 'Reconnect Gmail to restore mail on your devices. If Google asks for permissions, approve reading, organizing, drafting and sending mail. Your device logins stay the same.'
-              : h.failed
-                ? 'Gmail could not be reached. Try syncing now. If this continues, reconnect Gmail.'
-                : r.push && !active
-                  ? 'Push is inactive. Check your Google project and try syncing now.'
-                  : ''
-          const status = row.querySelector('[role="status"]')
-          status.classList.toggle('warning', !!problem)
+          const idle = !issue && devices.some((d) => d.synced && !d.listening)
+          const status = row.querySelector('.status-copy')
+          const paused = h?.search?.retryAt > Date.now() && !reconnect
+          status.classList.toggle('warning', !!issue || paused)
           status.textContent =
-            problem ||
+            issue?.message ||
             (!devices.length
               ? 'Add a device below to start receiving mail.'
               : !latest
                 ? 'Open the Exchange Inbox to finish syncing.'
-                : !listening
-                  ? 'Mail may be syncing or offline. Check push under Devices if alerts stop.'
+                : idle
+                  ? (devices.length > 1 ? 'A device is idle.' : 'Mail isn’t listening right now.') +
+                    ' This can be normal between checks. If alerts stop, check the device.'
                   : r.push && !h.notified
                     ? 'Waiting for the first Gmail push. Check again after a new message arrives.'
                     : '')
-          if (h?.search?.retryAt > Date.now())
+          if (paused)
             status.textContent +=
-              ' Search is paused until ' + clock(h.search.retryAt) + ' to protect your Gmail quota.'
+              ' Search is paused to protect your Gmail quota. Try searching again after ' +
+              clock(h.search.retryAt) +
+              '.'
           status.hidden = !status.textContent
+          row.querySelector('.troubleshooting').hidden = !idle
           const [activity, manage] = row.querySelectorAll('.group')
           const info = activity.querySelector('.diag-info')
           info.textContent = [
@@ -2072,7 +2162,7 @@
             )
           } else activity.hidden = true
           manage.querySelector('p').textContent =
-            'Reconnect to renew Google access. Disconnecting removes this mailbox and all its device logins from the relay. Your mail stays in Gmail.'
+            'Disconnecting removes this mailbox and its device logins from the relay. Your mail stays in Gmail.'
           function action(label, fn, urgent = false) {
             const button = document.createElement('button')
             button.textContent = label
@@ -2091,17 +2181,8 @@
             target.append(button)
             return button
           }
-          if (!reconnect)
-            action(
-              'Sync now',
-              async () => {
-                await owner('resync', { box: a.id })
-                await refresh()
-                toast('Gmail checked.')
-              },
-              !!problem && !!h,
-            )
-          action('Reconnect Gmail', () => startGoogle({ box: a.id }), !!reconnect || !!h?.failed)
+          if (issue?.retry) action('Retry now', () => retryMailbox(a.id), true)
+          if (reconnect) action('Reconnect Gmail', () => startGoogle({ box: a.id }), true)
           action('Disconnect', async () => {
             if (
               !confirm(
@@ -2170,9 +2251,10 @@
         $('page-title').textContent = guiding ? 'Set up Mail Relay' : 'Mailboxes'
         $('subtitle').textContent = guiding
           ? 'Get Gmail push in your preferred mail app.'
-          : 'Last checked at ' + clock(lastRefresh)
+          : 'Mail syncs automatically. Status checked at ' + clock(lastRefresh)
         $('journey').hidden = !guiding
         $('account-tools').hidden = !guiding || !accounts.length
+        if (guiding && accounts.some((a) => recovery(a.health, profile.push))) $('account-tools').open = true
         $('overview').hidden = !accounts.length
         const home = $(guiding ? 'account-tools' : 'mail-home')
         if ($('overview').parentElement !== home) home.append($('overview'))
@@ -2546,30 +2628,30 @@
               return li
             }),
           )
+          const issue = h.paired ? recovery(h, push) : null
           const ready = checks.every(([, ok]) => ok) && !h.failed && !h.needsAuthorization
-          repeat = !(ready || h.expired || h.needsAuthorization)
+          repeat = !(ready || h.expired || issue)
           $('finish-setup').classList.toggle('solid', ready)
           $('finish-setup').textContent = ready ? 'Done' : 'Close checks'
           $('check-result').textContent = h.needsAuthorization
-            ? 'Close checks and reconnect Gmail under Manage account.'
+            ? 'Close checks and select Reconnect Gmail for this account. Your device login stays the same.'
             : h.expired
               ? 'This unused login expired. Close checks, revoke it and create a new app password.'
               : !h.paired
                 ? 'Waiting for the first Exchange sign-in. Use the app password within 15 minutes. Lost it? Close checks, revoke this login and create another.'
-                : h.failed
-                  ? 'Gmail could not be reached. Try Sync now under Manage account, or reconnect your Google account.'
+                : issue && !ready
+                  ? issue.message +
+                    (issue.retry ? ' Close checks to see the retry option for this account.' : '')
                   : !h.synced
                     ? 'Open this Exchange Inbox and pull down once to sync.'
-                    : push && !active
-                      ? 'Gmail has not accepted a watch. Check the project and topic, then try Sync now under Manage account.'
-                      : !h.listening
-                        ? 'Mail may pause while syncing. Leave the app running in the background and check that Push is enabled.'
-                        : !push
-                          ? 'Mail is connected. Gmail is checked every 15 minutes because polling was selected.'
-                          : !h.notified
-                            ? 'Waiting for Gmail. Have a new message arrive in this Inbox, then check again.'
-                            : 'Gmail push reached this relay and Mail is listening. Lock your phone and check for an alert on the next new message.'
-          if (newlyPaired || h.needsAuthorization || (h.expired && !current.expired)) {
+                    : !h.listening
+                      ? 'Mail may pause while syncing. Leave the app running in the background and check that Push is enabled.'
+                      : !push
+                        ? 'Mail is connected. Gmail is checked every 15 minutes because polling was selected.'
+                        : !h.notified
+                          ? 'Waiting for Gmail. Have a new message arrive in this Inbox, then check again.'
+                          : 'Gmail push reached this relay and Mail is listening. Lock your phone and check for an alert on the next new message.'
+          if (newlyPaired || issue || (h.expired && !current.expired)) {
             current.expired = !!h.expired
             await refresh()
           }

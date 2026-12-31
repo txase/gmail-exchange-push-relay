@@ -34,7 +34,8 @@ const script = (
     define: config.define,
   })
 ).outputFiles[0].text
-let watched = false
+let watched = false,
+  inboxStatus = 200
 const relay = new Miniflare(
   convertV4MiniflareOptions({
     modules: true,
@@ -45,7 +46,9 @@ const relay = new Miniflare(
       MAIL: { className: 'Mailbox', useSQLite: true },
       ACCESS: { className: 'Access', useSQLite: true },
     },
-    ratelimits: { AUTH_LIMIT: config.ratelimits[0] },
+    // This test compresses enrollment, setup, multiple outages and
+    // recovery into one minute, including independent status probes.
+    ratelimits: { AUTH_LIMIT: { ...config.ratelimits[0], simple: { limit: 120, period: 60 } } },
     bindings: {
       FIRST_OWNER: Date.now() + 1800000 + '.' + createHash('sha256').update(invite).digest('hex'),
       APPROVE_HASH: createHash('sha256').update(enrollment).digest('hex'),
@@ -67,6 +70,7 @@ const relay = new Miniflare(
         })
       }
       assert.equal(url.hostname, 'gmail.googleapis.com')
+      if (url.pathname.endsWith('/history')) return Response.json({ history: [] })
       if (url.pathname.endsWith('/labels')) return Response.json({ labels: [] })
       if (url.pathname.endsWith('/profile')) return Response.json({ emailAddress })
       if (url.pathname.endsWith('/watch')) {
@@ -74,7 +78,7 @@ const relay = new Miniflare(
         watched = true
         return Response.json({ expiration: String(Date.now() + 86400000) })
       }
-      if (url.pathname.endsWith('/messages')) return Response.json({ messages: [] })
+      if (url.pathname.endsWith('/messages')) return Response.json({ messages: [] }, { status: inboxStatus })
       throw Error('Unexpected Google request')
     },
   }),
@@ -86,10 +90,15 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ serviceWorkers: 'block' })
   page.setDefaultTimeout(8000)
+  let overrideHealth
+  let retries = 0
   await page.route('**/*', async (route) => {
     const req = route.request()
     assert(!req.url().includes(invite))
     if (new URL(req.url()).origin !== origin) return route.abort()
+    if (req.url() === origin + '/owner/resync') retries++
+    if (overrideHealth && req.url() === origin + '/owner/health')
+      return route.fulfill({ json: overrideHealth })
     const response = await relay.dispatchFetch(req.url(), {
       method: req.method(),
       headers: await req.allHeaders(),
@@ -318,6 +327,9 @@ try {
   const nextPing = eas(
     P('Ping', P('HeartbeatInterval', 120), P('Folders', P('Folder', P('Id', '2'), P('Class', 'Email')))),
   )
+  // The local server closes outstanding Pings on teardown. Surface an
+  // earlier failed assertion without an unrelated unhandled rejection.
+  void nextPing.catch(() => {})
   for (let i = 0; i < 20 && !(await check()).listening; i++)
     await new Promise((resolve) => setTimeout(resolve, 100))
   assert((await check()).listening)
@@ -346,11 +358,12 @@ try {
   assert(report.startsWith('Mail Relay · Recent activity'))
   assert(![user, password, emailAddress, 'Mail on iPhone'].some((value) => report.includes(value)))
   await page.getByText('Manage account', { exact: true }).click()
-  assert.deepEqual(await page.locator('.mail-account .mail-actions button').allTextContents(), [
-    'Sync now',
-    'Reconnect Gmail',
-    'Disconnect',
-  ])
+  assert.deepEqual(await page.locator('.mail-account .mail-actions button').allTextContents(), ['Disconnect'])
+  assert(await page.isHidden('.remedy'))
+  assert(await page.isHidden('.status-copy'))
+  assert(await page.isHidden('.troubleshooting'))
+  assert.equal(await page.locator('#devices button').count(), 1)
+  assert.match(await page.textContent('#subtitle'), /syncs automatically/)
   await page.click('#setup')
   assert(await page.isHidden('#login-values'))
   assert.equal(await page.textContent('#server'), new URL(origin).hostname)
@@ -369,11 +382,76 @@ try {
     )
     assert(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth <= 1))
   }
+  const baseline = await owner('health', { box })
+  const show = async (fields) => {
+    overrideHealth = fields && { ...baseline, ...fields }
+    await page.reload()
+    await page.waitForSelector('#overview')
+  }
+  const remedy = page.locator('.remedy button')
+  const warning = page.locator('.status-copy')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await show({ needsAuthorization: true, failed: true })
+  assert.deepEqual(await remedy.allTextContents(), ['Reconnect Gmail'])
+  assert.match(await warning.textContent(), /device logins stay the same/)
+  assert(await page.getByRole('button', { name: 'Revoke' }).isVisible())
+  await show({ search: { retryAt: Date.now() + 90000, units: 3000 } })
+  assert.match(await warning.textContent(), /Search is paused.*after/)
+  assert.equal(await remedy.count(), 0)
+  await show({ devices: baseline.devices.map((d) => ({ ...d, listening: false })) })
+  await page.getByText('View troubleshooting steps').click()
+  assert(await page.isVisible('.troubleshooting ol'))
+  assert(await page.getByRole('button', { name: 'Check push', exact: true }).isVisible())
+  assert.equal(await remedy.count(), 0)
+  const nextCheck = Date.now() + 900000,
+    retryWatchAt = Date.now() + 3600000
+  await show({ watchIssue: 'failed', retryWatchAt })
+  assert.match(await warning.textContent(), /still active/)
+  assert.equal(await remedy.count(), 0)
+  await show({ expires: 0, watchIssue: 'quota', nextCheck, retryWatchAt })
+  assert.match(await warning.textContent(), /limiting requests/)
+  assert.equal(await remedy.count(), 0)
+  await show({ expires: 0, watchIssue: 'failed', nextCheck, retryWatchAt })
+  assert.deepEqual(await remedy.allTextContents(), ['Retry now'])
+  assert.match(await warning.textContent(), /every 15 minutes.*Next Inbox check.*Automatic push retry/)
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+  assert.equal(retries, 0)
+  // Cause an actual failed Inbox check through signed push, then let
+  // an owner retry encounter a rate limit. Refresh must not retry Gmail.
+  inboxStatus = 503
+  assert.equal(await push(endpoint, { emailAddress, historyId: 3 }), 503)
+  await show()
+  assert.match(await warning.textContent(), /retry automatically.*Next scheduled check/)
+  await page.click('#refresh')
+  await page.waitForSelector('#refresh:enabled')
+  assert.deepEqual(await remedy.allTextContents(), ['Retry now'])
+  assert.equal(retries, 0)
+  inboxStatus = 429
+  await remedy.click()
+  await page.waitForFunction(() =>
+    document.querySelector('.status-copy').textContent.includes('limiting requests'),
+  )
+  assert.equal(retries, 1)
+  assert.equal(await remedy.count(), 0)
+  inboxStatus = 200
+  assert.equal(await push(endpoint, { emailAddress, historyId: 3 }), 204)
+  inboxStatus = 503
+  assert.equal(await push(endpoint, { emailAddress, historyId: 4 }), 503)
+  await show()
+  inboxStatus = 200
+  await remedy.click()
+  await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('Push is active'))
+  assert.equal(retries, 2)
+  assert.equal(await remedy.count(), 0)
+  assert.equal((await owner('health', { box })).failed, false)
+  await nextPing
+  console.log(
+    'PASS recovery actions for idle, expired, limited and unavailable accounts, retry failure and success',
+  )
   page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: 'Revoke', exact: true }).click()
   await page.waitForSelector('#issue', { state: 'visible' })
   assert.equal((await owner('list')).devices.length, 0)
-  await nextPing
   assert.deepEqual(errors, [])
   const exchange = await relay.dispatchFetch(origin + '/Microsoft-Server-ActiveSync', { method: 'OPTIONS' })
   assert(exchange.headers.get('MS-ASProtocolCommands')?.includes('Ping'))

@@ -4,13 +4,20 @@ Connect Gmail once, then use **Devices → Add device** for each mail app and ad
 
 ## Checking delivery
 
-Select **Refresh** to check the current state. The dashboard refreshes on demand after setup so the mailbox can sleep.
+Mail syncs automatically. **Refresh** only updates the status on the dashboard. You can close the dashboard and still receive mail.
 
 - **Gmail push** shows whether Google accepted the watch. The last push may have been a read, label or draft change.
-- **Mail app** shows how many devices are waiting for Inbox changes. An idle device can be offline or between requests. Open the Exchange Inbox and use **Devices → Check push** for the individual checks.
+- **Mail app** shows how many devices are waiting for Inbox changes. An idle device can be offline or between requests. If alerts stop, expand **View troubleshooting steps** or select **Check push** beside the idle device.
 - **Activity → Inbox delivery** traces the last day of Inbox events, up to 96 entries. A Ping asks Mail to sync. An unread Add means the relay sent a message. A returned sync key indicates the client used the response. Only the phone knows whether it displayed an alert.
 - **Activity → Recent activity** shows up to 50 recent operations and failures. The copy buttons omit account addresses, device names, message content and Google identifiers. Review reports before sharing them.
-- **Manage account** lets you renew Google access or disconnect the mailbox. A failed check puts the recovery action next to the warning. **Sync now** rechecks Gmail and renews the watch when push is configured.
+- **Manage account** lets you disconnect the mailbox and remove its device logins.
+
+### When something needs attention
+
+- **Gmail check failed** — The relay schedules another check in 15 minutes. **Retry now** checks Gmail sooner, requests a fresh push registration if configured and asks listening devices to check for changes. It leaves your mail and device logins intact.
+- **Push unavailable** — The relay checks for mail every 15 minutes and retries push registration after an hour. You can wait or choose **Retry now**. If an existing registration is still active, the relay retries renewal automatically.
+- **Google access needs renewal** — Select **Reconnect Gmail** and sign in with the same account. Keep your existing device passwords.
+- **Quota pause** — Wait until the time shown. A search pause applies to search alone. The relay retries failed mailbox checks automatically.
 
 If a message appears without an alert, check **Settings → Apps → Mail → Notifications → Customize Notifications** on iPhone. Enable **Alerts** for this Exchange account. Check Focus and Apple Watch delivery too. An unread self-send can have both Inbox and Sent labels. The relay shows the newly arrived Sent copy as read to avoid duplicate alerts. This leaves Gmail and the Inbox unread.
 
