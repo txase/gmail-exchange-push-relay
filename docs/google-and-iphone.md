@@ -1,6 +1,6 @@
 # Connect Gmail and your mail app
 
-[Deploy Mail Relay and approve your passkey](deployment.md) first. Sign in on your own relay. The dashboard opens **Set up Google** automatically. Use a computer for Google setup. Start with a test mailbox.
+[Deploy Mail Relay and approve your passkey](deployment.md) first. Sign in on your own relay. The dashboard opens **Set up Google Cloud** automatically. Use a computer for Google setup. Start with a test mailbox.
 
 ## 1. Choose how many accounts you need
 
@@ -8,7 +8,7 @@
 
 ### One Google account only
 
-1. Select **Only my Google account (Personal)** and choose **Set up Personal**. Click **Copy redirect URI**.
+1. Select **Only my Google account (Personal)** and choose **Continue**. Click **Copy redirect URI**.
 2. Follow the [Google Personal setup](https://console.cloud.google.com/auth/overview/personal) link. Use a new dedicated project, choose **Web application** and paste the URI under **Authorized redirect URIs**. Complete Google's prompts and download the client JSON while the secret is visible.
 3. Select that file under **Import web client JSON**. The dashboard checks the redirect URI, fills in the project ID and credentials and prepares a Cloud Shell script for this existing project. If entering credentials manually, type Google's project ID and click **Prepare push check**.
 
@@ -22,15 +22,15 @@ Keep **One or more accounts (External)** selected. Choose **New project** to gen
 
 Review the generated block and choose **Copy for Cloud Shell**. Paste it into [Google Cloud Shell](https://shell.cloud.google.com/) signed in as the project owner. Wait for **Test event sent**. The script publishes a single test message without email data. Your relay checks the Google signature, the service account, the project, the subscription, the destination and a one-time value from the script. The dashboard advances automatically once it receives the event. **Check now** repeats the status check without sending another event.
 
-If interrupted after project creation, open **Setup interrupted or no event?** and choose **Resume setup**. Run the newly copied script. Each check lasts one hour and replaces the previous check. You need permission to publish on this project’s topic. If the project was never created, choose **Change setup** and start again.
+If interrupted after project creation, open **Having trouble?** and choose **Resume setup**. Run the newly copied script. Each check lasts one hour and replaces the previous check. You need permission to publish on this project’s topic. If the project was never created, choose **Change setup** and start again.
 
 The script enables Gmail, IAM and Pub/Sub. It creates a `gmail-relay` topic, grants Gmail publisher access, creates a dedicated push service account and allows the project's Pub/Sub service agent to mint tokens for it. The `gmail-relay-push` subscription uses your relay's HTTPS URL ending in `/push/gmail` for both the endpoint and the OIDC audience. The OAuth client, Gmail watch and topic must use the same project.
 
-The script leaves billing, location policy and your default project unchanged. If Google requires billing or blocks Pub/Sub, enable the Gmail API and select **Continue with polling** under **Setup interrupted or no event?** for 15-minute checks. Push requires the authenticated subscription. [Google Pub/Sub pricing](https://cloud.google.com/pubsub/pricing) is separate from Cloudflare.
+The script leaves billing, location policy and your default project unchanged. If Google requires billing or blocks Pub/Sub, enable the Gmail API and select **Continue with polling** under **Having trouble?** for 15-minute checks. Push requires the authenticated subscription. [Google Pub/Sub pricing](https://cloud.google.com/pubsub/pricing) is separate from Cloudflare.
 
 ### External projects only
 
-1. Return to **Add your Google web client** in the dashboard and click the project-specific **Google Auth Platform** link. The script has already created the project.
+1. Return to **Create a web client** in the dashboard and click the project-specific **Google Auth Platform** link. The script has already created the project.
 2. Enter the app name and contact details. Choose **External** for personal Gmail and leave the app in **Testing**. Under **Audience**, add each address as a test user. In **Data Access**, add `https://www.googleapis.com/auth/gmail.modify`.
 3. Under **Clients**, create a **Web application**. Paste the dashboard's **Copy redirect URI** value under **Authorized redirect URIs**, with no extra slash. Download the client JSON while the secret is visible. Import it in the relay or enter the client ID and secret manually.
 
@@ -39,8 +39,8 @@ Google's [External Testing refresh tokens](https://developers.google.com/identit
 ## 3. Connect Gmail
 
 1. After the push check succeeds or you choose polling, select **Save Google configuration**. The browser reads the JSON locally. The relay receives the selected values on save and encrypts the secret. Keep the downloaded file private and outside the checkout.
-2. Select **Connect Gmail**, sign in at Google and approve the requested access. For Personal mode, use the account that created the app. Google asks for `gmail.modify` so your connected devices can read, organize, draft and send mail. To connect another address, select **Add Gmail account**. Each address needs its own consent.
-3. Verify the address and [add your mail app](#add-your-mail-app). **Watch active** means Google accepted the [Gmail watch](https://developers.google.com/workspace/gmail/api/guides/push). Verify actual push with a new message. The relay renews the watch daily and schedules a fallback check 30 minutes after the latest successful snapshot while the watch is active. Inactive watches use a 15-minute interval.
+2. Select **Connect Gmail**, sign in at Google and approve the requested access. For Personal mode, use the account that created the app. Google asks for `gmail.modify` so your connected devices can read, organize, draft and send mail. To connect another address, select **Add account**. Each address needs its own consent.
+3. Verify the address and [add your mail app](#add-your-mail-app). **Push active** means Google accepted the [Gmail watch](https://developers.google.com/workspace/gmail/api/guides/push). Verify actual push with a new message. The relay renews the watch daily and schedules a fallback check 30 minutes after the latest successful snapshot while the watch is active. Inactive watches use a 15-minute interval.
 
 ## Add your mail app
 
@@ -53,9 +53,9 @@ Use **Microsoft Exchange** with manual setup, the displayed hostname and the gen
 1. In **Add your mail app**, choose the Gmail address and name the phone. For another device, use **Devices → Add device**. Create one app password for this device and this mailbox. New usernames contain eight lowercase letters. The 16-character password contains an uppercase letter, a lowercase letter, a digit and a symbol. Use **Copy** beside each value, or type the four password groups with no spaces. Copy the password before closing the dialog. The initial device binding must happen within 15 minutes. If you lose the password, revoke that login and issue another.
 2. In Settings → Apps → Mail → Mail Accounts → Add Account, choose **Microsoft Exchange**. Use the address shown in the dialog and **Configure Manually**. Use the displayed server hostname without `https://`, SSL on, Domain blank, and the generated username and password. Do not use the Google password. Leave only Mail enabled. No profile installation, remote wipe or management enrollment is required.
 3. Open the Inbox once. Allow Mail notifications in iOS. Under **Settings → Apps → Mail → Notifications → Customize Notifications**, select the relay account and turn on **Alerts**. The relay pushes changes to Mail via Exchange ActiveSync Ping. iOS controls how alerts appear. Do not force-quit Mail.
-4. Watch the checks under the login details. Closing the dialog clears the password and leaves the checks on the page. The dashboard checks for this device's Exchange login, Inbox sync and a listener for Inbox changes. With push configured it also checks for an active Gmail watch and a verified Gmail update. These two Gmail checks are shared by all devices on the mailbox. A watch can trigger its own notification. Select **Done** when ready. If Mail stops listening, use **Devices → Check push** to check again.
-5. For a clean test, have a new uniquely titled message with a small PDF arrive at one linked account while the iPhone is locked. Refresh the dashboard, expand **Activity → Recent activity** under that Gmail address and verify that only the intended Inbox changed. Open the PDF and save it to Files. Mail syncs automatically. If Gmail is unavailable, the dashboard explains when the relay will retry.
-6. **Revoke** removes one login and closes its waiting Ping. **Manage account → Disconnect** drops local access, mail cursors and all device logins for that mailbox. Remove the Exchange account on the phone to clear local copies. To revoke the Google grant too, remove Mail Relay from [Google account connections](https://myaccount.google.com/connections). A disconnected Gmail watch can continue until it expires. The relay ignores events for disconnected addresses.
+4. Watch the checks under the login details. Closing the dialog clears the password and leaves the checks on the page. The dashboard checks for this device's Exchange login, Inbox sync and a listener for Inbox changes. With push configured it also checks for an active Gmail watch and a verified Gmail update. These two Gmail checks are shared by all devices on the mailbox. A watch can trigger its own notification. Select **Done** when ready. If Mail stops listening, expand the device under **Devices** and select **Check push** to check again.
+5. For a clean test, have a new uniquely titled message with a small PDF arrive at one linked account while the iPhone is locked. Refresh the dashboard, expand the Gmail address, open **Recent activity** and verify that only the intended Inbox changed. Open the PDF and save it to Files. Mail syncs automatically. If Gmail is unavailable, the dashboard explains when the relay will retry.
+6. Expand the device and choose **Revoke**. This removes one login and closes its waiting Ping. **Manage account → Disconnect** drops local access, mail cursors and all device logins for that mailbox. Remove the Exchange account on the phone to clear local copies. To revoke the Google grant too, remove Mail Relay from [Google account connections](https://myaccount.google.com/connections). A disconnected Gmail watch can continue until it expires. The relay ignores events for disconnected addresses.
 
 ## If Google sends you back to the dashboard without a mailbox
 

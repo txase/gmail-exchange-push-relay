@@ -6,20 +6,23 @@ Each device syncs and listens for changes independently. A single Gmail watch su
 
 ## Checking delivery
 
-Mail syncs automatically. **Refresh** only updates the status on the dashboard. You can close the dashboard and still receive mail.
+Mail syncs even when the dashboard is closed. Tap the refresh icon by **Updated** to check the latest status.
 
-- **Gmail push** shows whether Google accepted the watch. The last push may have been a read, label or draft change.
-- **Devices** counts Inbox listeners, including pending logins in the total until they expire. Find each device’s last sync and current state in the device list. An idle device can be offline or between requests. If alerts stop, expand **View troubleshooting steps** or select **Check push** beside the idle device.
-- **Activity** lets you filter both reports by device when two or more logins have signed in. Recent activity includes shared Gmail events in each view.
-- **Activity → Inbox delivery** traces the last day of Inbox events, up to 96 entries for the selected device or 96 across all devices. A Ping asks Mail to sync. An unread Add means the relay sent a message. A returned sync key indicates the client used the response. Check each device to confirm that it displayed an alert.
-- **Activity → Recent activity** shows up to 50 recent operations and failures. The copy buttons omit account addresses, device names, message content and Google identifiers. Review reports before sharing them.
-- **Manage account** lets you disconnect the mailbox and remove its device logins.
+- **Mailboxes** shows whether Gmail push is active. The last push may have been a read, label or draft change. The listener count includes pending logins until they expire.
+- **Devices** shows which clients are listening. Expand a device to see its options. **Idle** is normal between requests or while offline. If alerts stop, select **Check push**.
+
+Expand a mailbox to see its reports. With multiple devices, you can filter either report by device. Shared Gmail events appear in each device’s recent activity.
+
+- **Recent activity** shows up to 50 recent operations and failures.
+- **Inbox delivery** traces the last 24 hours of Inbox events, up to 96 entries for the selected device or 96 across all devices. A Ping asks Mail to sync. An unread Add means the relay sent a message. A returned sync key indicates the client used the response. Only the device can confirm whether it displayed an alert.
+- **Copy** omits account addresses, device names, message content and Google identifiers. Review reports before sharing them.
+- **Manage account** shows the Google project, push registration and last search cost. Disconnecting the mailbox removes its device logins.
 
 ### When something needs attention
 
-- **Gmail check failed** — The relay schedules another check in 15 minutes. **Retry now** checks Gmail sooner, requests a fresh push registration if configured and asks listening devices to check for changes. It leaves your mail and device logins intact.
+- **Check failed** — The relay schedules another check in 15 minutes. **Retry now** checks Gmail sooner, requests a fresh push registration if configured and asks listening devices to check for changes. It leaves your mail and device logins intact.
 - **Push unavailable** — The relay checks for mail every 15 minutes and retries push registration after an hour. You can wait or choose **Retry now**. If an existing registration is still active, the relay retries renewal automatically.
-- **Google access needs renewal** — Select **Reconnect Gmail** and sign in with the same account. Keep your existing device passwords.
+- **Reconnect required** — Select **Reconnect Gmail** and sign in with the same account. Keep your existing device passwords.
 - **Quota pause** — Wait until the time shown. A search pause applies to search alone. The relay retries failed mailbox checks automatically.
 
 If a message appears without an alert, check **Settings → Apps → Mail → Notifications → Customize Notifications** on iPhone. Enable **Alerts** for this Exchange account. Check Focus and Apple Watch delivery too. An unread self-send can have both Inbox and Sent labels. The relay shows the newly arrived Sent copy as read to avoid duplicate alerts. This leaves Gmail and the Inbox unread.

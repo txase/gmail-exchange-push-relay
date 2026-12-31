@@ -6,1224 +6,935 @@
     <title>Mail Relay</title>
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%234e4adb'/%3E%3Cpath fill='white' d='M6 19 33 7 21 34 17 23 27 13 15 21Z'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%230072e8'/%3E%3Cpath fill='white' d='M6 19 33 7 21 34 17 23 27 13 15 21Z'/%3E%3C/svg%3E"
     />
     <style nonce="__NONCE__">
+      :root {
+        color-scheme: light dark;
+        --canvas: #f5f5f7;
+        --panel: #fff;
+        --ink: #1d1d1f;
+        --secondary: #636368;
+        --line: #dedee2;
+        --field: #f2f2f5;
+        --selection: #fff;
+        --hover: #f9f9fc;
+        --blue: #06c;
+        --green: #167343;
+        --amber: #99520b;
+        --red: #bb2924;
+        --radius: 18px;
+        --pad: 24px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --canvas: #101012;
+          --panel: #1c1c1e;
+          --ink: #f5f5f7;
+          --secondary: #aeafb5;
+          --line: #39393d;
+          --field: #2c2c2f;
+          --selection: #515156;
+          --hover: #232326;
+          --blue: #65b3ff;
+          --green: #63d38b;
+          --amber: #ffbe70;
+          --red: #ff756c;
+        }
+      }
       * {
         box-sizing: border-box;
       }
       [hidden] {
         display: none !important;
       }
-      :root {
-        --ink: #18213b;
-        --muted: #606c84;
-        --line: #e1e6f0;
-        --accent: #5246d8;
-        --soft: #efedff;
-        --green: #117761;
-      }
       body {
         margin: 0;
-        color: var(--ink);
         font:
-          15px/1.5 -apple-system,
+          16px/1.45 -apple-system,
           BlinkMacSystemFont,
-          'Segoe UI',
-          system-ui,
+          'Helvetica Neue',
+          Arial,
           sans-serif;
-        background: #f6f7fb;
-      }
-      button,
-      input,
-      textarea,
-      select {
-        font: inherit;
-        color: inherit;
-      }
-      button,
-      select,
-      summary {
-        cursor: pointer;
-      }
-      button {
-        font-weight: 600;
-        border: 1px solid var(--line);
-        background: white;
-        border-radius: 10px;
-        display: inline-flex;
-        gap: 8px;
-        align-items: center;
-        justify-content: center;
-        padding: 10px 15px;
-        font-size: 14px;
-      }
-      button:hover {
-        background: #f4f5fb;
-        border-color: #cbd0e5;
-      }
-      button:disabled {
-        opacity: 0.6;
-        cursor: wait;
-      }
-      button.solid {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: white;
-        box-shadow: 0 2px 4px #3329b625;
-      }
-      button.solid:hover {
-        background: #4235c0;
-      }
-      button.bare {
-        padding: 9px;
-        color: var(--muted);
-        border-color: transparent;
-        background: transparent;
-      }
-      button.bare:hover {
-        color: var(--accent);
-        background: var(--soft);
+        color: var(--ink);
+        background: var(--canvas);
+        -webkit-font-smoothing: antialiased;
+        overflow-wrap: anywhere;
       }
       svg {
-        width: 18px;
-        height: 18px;
+        width: 20px;
+        height: 20px;
         fill: none;
         stroke: currentColor;
-        stroke-width: 1.8;
-        stroke-linejoin: round;
+        stroke-width: 1.7;
         stroke-linecap: round;
-        vertical-align: middle;
+        stroke-linejoin: round;
         flex: none;
-      }
-      :focus-visible {
-        outline: 3px solid #a7a3fc;
-        outline-offset: 2px;
       }
       h1,
       h2,
+      h3,
       p {
         margin: 0;
       }
       h1,
-      h2,
-      strong,
-      b {
+      h2 {
+        font-size: 25px;
+        letter-spacing: -0.035em;
+        line-height: 1.22;
+      }
+      h3 {
+        font-size: 19px;
+        line-height: 1.3;
         letter-spacing: -0.025em;
       }
-      h1 {
-        font-size: clamp(26px, 3.6vw, 34px);
-        line-height: 1.22;
-        letter-spacing: -0.046em;
-      }
-      h2 {
-        font-size: 18px;
-        font-weight: 660;
+      strong,
+      b,
+      label {
+        font-weight: 600;
       }
       p {
-        color: var(--muted);
+        margin-top: 12px;
       }
       small,
       .small {
-        font-size: 13px;
-        color: var(--muted);
+        font-size: 14px;
+        color: var(--secondary);
+        line-height: 1.45;
       }
-      .row,
+      a,
+      button,
+      summary {
+        color: var(--blue);
+        cursor: pointer;
+      }
+      a {
+        text-underline-offset: 3px;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        max-width: 100%;
+      }
+      button,
+      summary {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        gap: 7px;
+        font-size: 15px;
+        font-weight: 500;
+        padding: 0;
+        background: none;
+        border: 0;
+        line-height: 1.35;
+        text-align: start;
+        touch-action: manipulation;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      button:active:not(:disabled) {
+        opacity: 0.65;
+      }
+      :focus-visible {
+        outline: 3px solid var(--blue);
+        outline-offset: 3px;
+        border-radius: 6px;
+      }
+      .solid {
+        background: #0069d9;
+        color: white;
+        border-radius: 12px;
+        font-size: 16px;
+        font-weight: 600;
+        padding: 12px 22px;
+        text-align: center;
+        justify-content: center;
+        min-height: 46px;
+      }
+      summary {
+        list-style: none;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary::after {
+        content: '';
+        width: 7px;
+        height: 7px;
+        flex: none;
+        border-top: 1.7px solid currentColor;
+        border-right: 1.7px solid currentColor;
+        transform: rotate(45deg);
+        margin-inline: 2px 4px;
+      }
+      details[open] > summary::after {
+        transform: translateY(-2px) rotate(135deg);
+      }
       .spread,
+      .mail-actions,
       .brand {
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 14px;
       }
       .spread {
         justify-content: space-between;
       }
+      .mail-actions {
+        flex-wrap: wrap;
+        gap: 0 22px;
+      }
       .wrap {
-        max-width: 1110px;
-        padding: 0 28px;
-        margin: auto;
+        width: min(100% - 44px, 704px);
+        margin-inline: auto;
       }
       header {
-        background: white;
         border-bottom: 1px solid var(--line);
       }
-      header > .wrap {
-        height: 74px;
+      header .wrap {
+        min-height: 68px;
       }
       .brand {
-        font-weight: 720;
         font-size: 20px;
-        letter-spacing: -0.045em;
+        font-weight: 650;
+        letter-spacing: -0.035em;
         gap: 10px;
       }
       .logo {
-        background: linear-gradient(140deg, #7366ff, #4139be);
-        width: 36px;
-        height: 36px;
-        border-radius: 11px;
-        display: grid;
+        display: inline-grid;
         place-items: center;
+        width: 32px;
+        aspect-ratio: 1;
+        background: linear-gradient(155deg, #40bbff, #0079ef 62%, #0664df);
+        border-radius: 27%;
         color: white;
         box-shadow:
-          inset 0 0 0 1px #ffffff24,
-          0 3px 7px #423ac322;
+          inset 0 1px 1px #ffffff4d,
+          inset 0 -1px 2px #05289426;
       }
       .logo svg {
-        width: 24px;
-        height: 24px;
+        width: 98%;
+        height: 98%;
       }
-      .card,
-      dialog {
-        border: 1px solid var(--line);
-        background: #fff;
-        border-radius: 17px;
-        box-shadow:
-          0 2px 4px #15204a04,
-          0 5px 16px #15204a03;
-        overflow: hidden;
+      main {
+        padding-block: 42px 68px;
       }
-      #login {
-        min-height: 95svh;
+      footer {
+        margin-top: 20px;
+        flex-wrap: wrap;
+        row-gap: 0 !important;
+      }
+      #refresh {
+        color: var(--secondary);
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      #refresh svg {
+        color: var(--blue);
+        width: 17px;
+      }
+      .danger,
+      .error,
+      [role='alert'] {
+        color: var(--red);
+      }
+      #connection-error:not([hidden]) {
+        margin: 0 0 24px;
+      }
+      #notice {
+        position: fixed;
+        z-index: 1;
+        bottom: max(24px, env(safe-area-inset-bottom));
+        inset-inline: 0;
+        margin: auto;
+        padding: 12px 20px;
+        width: fit-content;
+        max-width: min(90%, 480px);
+        font-size: 15px;
+        color: var(--panel);
+        background: var(--ink);
+        box-shadow: 0 4px 22px #0002;
+        border-radius: 16px;
+      }
+      #notice.error {
+        background: #ae241d;
+        color: white;
+      }
+
+      /* Mailboxes and devices */
+      .section-title {
+        margin: 0 4px 10px;
+      }
+      .section-title .add::before {
+        content: '+';
+        font-size: 22px;
+        font-weight: 400;
+      }
+      #device-home:has(#access:not([hidden])) {
+        margin-top: 32px;
+      }
+      .list,
+      #journey,
+      dialog,
+      #device-home #new-device,
+      #device-home #check-device {
+        background: var(--panel);
+        border-radius: var(--radius);
+        box-shadow: 0 1px 3px #00000008;
+      }
+      .list {
+        overflow: clip;
+      }
+      .list > :not([hidden]) ~ :not([hidden]) {
+        border-top: 1px solid var(--line);
+      }
+      .summary {
+        width: 100%;
         display: grid;
-        place-items: center;
-        padding: 24px;
+        grid-template-columns: 34px minmax(0, 1fr) auto;
+        column-gap: 16px;
+        align-items: center;
+        padding: 21px var(--pad);
+        color: var(--ink);
+        font-size: 17px;
+        letter-spacing: -0.012em;
       }
-      #login .card {
-        width: min(100%, 418px);
-        padding: 30px;
-        box-shadow: 0 14px 55px #273c7a0c;
+      .summary:focus-visible {
+        outline-offset: -4px;
       }
-      #login .brand {
-        justify-content: center;
+      .summary::after {
+        color: var(--secondary);
+        opacity: 0.75;
+        width: 9px;
+        height: 9px;
       }
-      #illustration {
-        width: 100%;
-        height: 124px;
-        margin: 24px 0;
-        border-radius: 12px;
-        background: linear-gradient(115deg, #f4f3ff, #ebf3ff);
+      .summary > svg {
+        width: 28px;
+        height: 28px;
+        justify-self: center;
+        stroke-width: 1.5;
+        color: var(--blue);
       }
-      #login h1 {
-        font-size: 27px;
+      .identity {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: 16px;
+        align-items: center;
       }
-      #login p,
-      .intro p {
-        margin-top: 6px;
+      .meta {
+        display: contents;
       }
-      #login form {
-        margin-top: 24px;
+      .meta > :first-child {
+        grid-area: 1 / 2 / 3;
       }
-      #login button {
-        width: 100%;
-        margin: 14px 0 4px;
+      .meta > small {
+        grid-area: 2 / 1;
       }
-      #login .small {
+      .meta > small:empty {
+        display: none;
+      }
+      .identity small,
+      .item small {
         display: block;
-        text-align: center;
-        margin-top: 15px;
+        font-weight: 400;
+        letter-spacing: 0;
       }
-      .intro {
-        margin: 36px 0 25px;
+      .identity small:not(:empty),
+      .item small {
+        margin-top: 3px;
       }
-      .pad {
-        padding: 23px 25px;
+      .mail-links {
+        display: flex;
+        align-items: flex-end;
+        flex-direction: column;
+        gap: 4px;
       }
-      label {
-        display: block;
-        font-size: 13px;
-        font-weight: 620;
-        margin: 18px 0 6px;
-      }
-      input,
-      textarea,
-      select {
-        background: white;
-        border: 1px solid #d6dce9;
-        border-radius: 9px;
-        width: 100%;
-        padding: 10px 12px;
-        min-height: 44px;
-      }
-      input:focus,
-      textarea:focus,
-      select:focus {
-        border-color: #7b6ddd;
-        outline: 3px solid #e8e6ff;
-      }
-      textarea {
-        resize: vertical;
-        display: block;
-        line-height: 1.55;
-        min-height: 110px;
-      }
-      label svg {
-        width: 15px;
-        height: 15px;
-        margin-right: 4px;
-        color: var(--muted);
-        vertical-align: -3px;
+      .badge,
+      .count {
+        font-size: 14px;
+        font-weight: 400;
+        color: var(--secondary);
+        letter-spacing: 0;
       }
       .badge {
         display: inline-flex;
         align-items: center;
         gap: 7px;
-        color: var(--accent);
-        font-size: 12px;
-        letter-spacing: 0;
-        font-weight: 620;
-        background: var(--soft);
-        padding: 4px 10px;
-        border-radius: 20px;
       }
-      .badge {
-        color: #52627f;
-        background: #edf1f8;
-      }
-      .badge:before {
+      .badge::before {
         content: '';
-        display: inline-block;
-        border-radius: 50%;
-        background: currentColor;
         width: 7px;
         height: 7px;
+        background: currentColor;
+        border-radius: 50%;
         flex: none;
       }
       .badge.on {
         color: var(--green);
-        background: #e2f8ef;
       }
-      .badge.on:before {
-        box-shadow: 0 0 0 3px #1493681c;
+      .badge.on::before,
+      #milestones .done::before {
+        background: #26b460;
       }
-      .hint {
-        margin: 14px 0 0;
+      .warning {
+        color: var(--amber);
+      }
+      .body,
+      .problem {
+        margin: 0 var(--pad);
+        padding-block: 14px;
+        border-top: 1px solid var(--line);
+      }
+      .body p,
+      .problem p {
+        margin-top: 0;
+      }
+      .device .body {
+        padding-block: 8px;
+      }
+      .device .body p {
+        margin-top: 8px;
+      }
+      .problem {
+        font-size: 15px;
+      }
+      .problem:has(button) {
+        padding-bottom: 4px;
+      }
+      .mailbox .body {
+        padding-block: 18px 4px;
+      }
+      .switch {
+        background: var(--field);
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 3px;
+        padding: 3px;
+        border-radius: 12px;
+      }
+      .switch button {
+        padding: 6px;
+        justify-content: center;
+        min-height: 44px;
         border-radius: 10px;
-        padding: 12px 14px;
-        background: #f5f5ff;
-        color: #55538f;
-        font-size: 13px;
-        overflow-wrap: anywhere;
+        font-size: 14px;
+        color: var(--ink);
+        text-align: center;
+      }
+      .switch [aria-pressed='true'] {
+        background: var(--selection);
+        box-shadow: 0 1px 5px #0002;
+        font-weight: 600;
+      }
+      .device-filter {
+        margin-top: 12px;
+      }
+      .reports {
+        padding-bottom: 4px;
+        border-bottom: 1px solid var(--line);
+      }
+      .report-tools {
+        margin-top: 4px;
       }
       .log {
-        max-height: 374px;
+        max-height: min(45vh, 350px);
         overflow: auto;
+        margin-top: 12px;
+        padding-right: 4px;
       }
       .item {
         display: flex;
-        align-items: center;
-        padding: 13px 23px;
+        justify-content: space-between;
         gap: 12px;
-        border-bottom: 1px solid #edf0f7;
-        min-width: 0;
+        padding-block: 11px;
+        font-size: 15px;
       }
-      .item:last-child {
-        border-bottom: 0;
+      .item + .item {
+        border-top: 1px solid var(--line);
       }
-      .item > div {
-        min-width: 0;
-        flex: 1;
-      }
-      .item strong {
-        font-weight: 620;
-        font-size: 14px;
-        display: block;
-        overflow-wrap: anywhere;
-      }
-      .item small {
-        display: block;
-        overflow-wrap: anywhere;
-      }
-      time {
-        align-self: flex-start;
-        font-size: 12px;
-        margin-top: 3px;
+      .item time {
+        white-space: nowrap;
         font-variant-numeric: tabular-nums;
-        color: var(--muted);
+        font-size: 13px;
+        color: var(--secondary);
       }
-      .mark {
-        display: grid;
-        place-items: center;
-        background: #f1efff;
-        color: var(--accent);
-        width: 34px;
-        height: 34px;
-        border-radius: 10px;
-        flex: none;
-      }
-      .mark.good {
-        color: var(--green);
-        background: #e8f8f3;
-      }
-      dialog {
-        padding: 26px;
-        color: inherit;
-        width: min(92%, 505px);
-        max-height: 90svh;
-        overflow-y: auto;
-      }
-      dialog::backdrop {
-        background: #141d3b66;
-        backdrop-filter: blur(3px);
+      .manage summary {
+        width: 100%;
+        justify-content: space-between;
       }
       dl {
         display: grid;
-        grid-template-columns: 90px 1fr;
-        font-size: 14px;
-        gap: 9px;
-        background: #f7f8fc;
-        margin: 16px 0;
-        padding: 16px;
-        border-radius: 12px;
+        grid-template-columns: auto 1fr;
+        gap: 10px 18px;
+        margin: 8px 0;
+        font-size: 15px;
+      }
+      dt {
+        color: var(--secondary);
       }
       dd {
         margin: 0;
-        font-weight: 600;
-        overflow-wrap: anywhere;
-      }
-      dt {
-        color: var(--muted);
-      }
-      ol {
-        padding-left: 20px;
-      }
-      li {
-        margin: 10px 0;
-      }
-      #notice {
-        position: fixed;
-        bottom: 25px;
-        left: 50%;
-        transform: translateX(-50%);
-        width: max-content;
-        max-width: 90%;
-        padding: 13px 18px;
-        color: #fff;
-        background: #28304c;
-        border-radius: 13px;
-        box-shadow: 0 4px 20px #0002;
-        z-index: 3;
-      }
-      #notice.error {
-        background: #a43241;
-      }
-      @media (max-width: 800px) {
-        .wrap {
-          max-width: 630px;
-          padding: 0 16px;
-        }
-        .intro {
-          margin: 25px 0 18px;
-        }
-        .intro p {
-          font-size: 14px;
-        }
-        .pad {
-          padding: 20px;
-        }
-        .wide {
-          display: none;
-        }
-        input,
-        textarea,
-        select {
-          font-size: 16px;
-        }
-        .item {
-          padding-left: 20px;
-          padding-right: 20px;
-        }
-        header > .wrap {
-          height: 66px;
-        }
-        header .row {
-          gap: 3px;
-        }
-        .brand {
-          font-size: 18px;
-        }
-        .logo {
-          height: 32px;
-          width: 32px;
-        }
-      }
-      @media (max-width: 480px) {
-        #login {
-          padding: 15px;
-        }
-        #login .card {
-          padding: 24px;
-        }
-        h2 {
-          font-size: 17px;
-        }
-        header button {
-          padding: 9px 10px;
-        }
-        .intro button {
-          padding: 11px;
-        }
-        .intro .spread {
-          gap: 6px;
-        }
-        .intro p {
-          max-width: 270px;
-        }
-        #login p {
-          font-size: 14px;
-        }
-        dl {
-          grid-template-columns: 1fr;
-          gap: 3px;
-        }
-        dd {
-          margin-bottom: 6px;
-        }
-        .item {
-          gap: 9px;
-        }
-        time {
-          font-size: 11px;
-        }
+        text-align: right;
       }
 
-      #code {
-        display: block;
-        font: 700 1.05rem monospace;
-        letter-spacing: 0.06em;
-        margin: 8px 0;
-        user-select: all;
-      }
-      #access,
-      .panel {
-        margin-bottom: 22px;
-        overflow-wrap: anywhere;
-      }
-      .panel p,
-      #access p {
-        margin: 9px 0 16px;
-        line-height: 1.5;
-      }
-      .rowform {
-        display: flex;
-        align-items: end;
-        gap: 12px;
-        flex-wrap: wrap;
-      }
-      .rowform label {
-        flex: 1 1 180px;
-        min-width: 0;
-        margin: 0;
-      }
-      .rowform select,
-      .rowform input,
-      .panel input {
-        min-width: 0;
-        width: 100%;
-        margin-top: 6px;
-      }
-      .device {
-        display: flex;
-        gap: 14px;
-        align-items: center;
-        justify-content: space-between;
-        padding-top: 16px;
-        flex-wrap: wrap;
-      }
-      .device small {
-        display: block;
-        margin-top: 5px;
-      }
-      .mail-account {
-        border-top: 1px solid var(--line);
-        padding: 18px 0;
-      }
-      .mail-actions,
-      .mail-links {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-      }
-      .mail-links {
-        margin: 12px 0;
-        gap: 12px 28px;
-      }
-      .mail-links div {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        align-items: center;
-        font-size: 14px;
-      }
-      .mail-account .log {
-        max-height: 320px;
-        overflow-y: auto;
-      }
-      .device > div {
-        min-width: 0;
-        overflow-wrap: anywhere;
-      }
-      #instructions dd {
-        white-space: normal;
-        overflow-wrap: anywhere;
-        user-select: all;
-      }
-      #instructions {
-        max-height: 90dvh;
-        overflow: auto;
-      }
-      #login-values {
-        padding: 2px 16px 14px;
-        margin: 12px 0;
-        border: 1px solid var(--line);
-        border-radius: 12px;
-      }
-      #login-values .spread {
-        color: var(--muted);
-        font-size: 14px;
-        margin-top: 6px;
-      }
-      #login-values button {
-        min-height: 38px;
-        padding: 6px 10px;
-        color: var(--accent);
-        font-size: 14px;
-      }
-      #login-values code {
-        display: block;
-        width: fit-content;
-        user-select: all;
-        -webkit-user-select: all;
-        font:
-          600 clamp(17px, 5vw, 21px) / 1.5 ui-monospace,
-          'SFMono-Regular',
-          Menlo,
-          Consolas,
-          monospace;
-        font-variant-ligatures: none;
-        white-space: nowrap;
-      }
-      #password span + span {
-        margin-left: 0.5em;
-      }
-      #login-values p {
-        font-size: 13px;
-        margin-top: 9px;
-      }
-      @media (max-width: 380px) {
-        #instructions {
-          padding: 16px;
-        }
-        #login-values {
-          padding-inline: 12px;
-        }
-      }
-
-      summary {
-        cursor: pointer;
-        font-weight: 650;
-        padding: 7px 0;
-      }
-      .panel details {
-        margin: 10px 0;
-      }
-      .panel li {
-        margin-bottom: 10px;
-      }
-      .panel code,
-      .panel pre {
-        user-select: all;
-        font-size: 0.86rem;
-        white-space: pre-wrap;
-        word-break: break-all;
-      }
-      .panel pre {
-        padding: 14px;
-        background: #f4f5fb;
-        border-radius: 12px;
-        max-height: 240px;
-        overflow: auto;
-      }
-      #audience {
-        max-width: 100%;
-        display: block;
-        margin: 8px 0 12px;
-      }
-      #setup-actions {
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-        margin: 12px 0 22px;
-      }
-      #google-form {
+      /* Passkey and setup */
+      #login {
         display: grid;
-        gap: 12px;
-      }
-      #google-form label {
-        display: block;
-        margin: 0;
-      }
-      #google-form input[type='checkbox'] {
-        width: auto;
-        margin: 0 8px 0 0;
-      }
-      #google-form button {
-        justify-self: start;
-      }
-      #google-state {
-        font-size: 0.93rem;
-      }
-      /* Primary dashboard and the first-run guide. */
-      :root {
-        --accent: #5142cb;
-        --ink: #17223e;
-        --green: #08705c;
-        --muted: #54627a;
-        --soft: #f0efff;
-      }
-      body {
-        background: #f5f7fc;
-        font-size: 15px;
-      }
-      .wrap {
-        max-width: 1010px;
-      }
-      #app main {
-        padding-bottom: 54px;
-      }
-      .intro h1 {
-        font-weight: 730;
-        letter-spacing: -0.044em;
-      }
-      .intro p {
-        color: var(--muted);
-      }
-      .kicker {
-        font-weight: 700;
-        color: var(--accent);
-        font-size: 12px;
-        letter-spacing: 0.09em;
-        text-transform: uppercase;
-      }
-      #journey {
-        display: grid;
-        grid-template-columns: minmax(202px, 0.88fr) minmax(0, 2.25fr);
-        gap: 30px;
-        margin-bottom: 26px;
-      }
-      #journey aside {
-        padding: 22px 0 12px;
-      }
-      #task,
-      #journey aside,
-      .copy-field div,
-      .device div {
-        min-width: 0;
-        overflow-wrap: anywhere;
-      }
-      #task .card {
-        padding: 30px;
-        margin: 0;
-        box-shadow: 0 8px 25px #22275b06;
-      }
-      #task h2 {
-        font-size: 24px;
-        letter-spacing: -0.035em;
-        line-height: 1.22;
-        margin: 8px 0 14px;
-      }
-      #task .panel p {
-        color: var(--muted);
-        line-height: 1.58;
-      }
-      #task label {
-        font-size: 14px;
-      }
-      #task #audience {
-        margin-top: 9px;
-      }
-      #task .panel a {
-        color: var(--accent);
-        font-weight: 620;
-        text-underline-offset: 3px;
-      }
-      #task #new-script {
-        margin-right: 6px;
-      }
-      #step-count {
-        color: var(--muted);
-      }
-      #steps {
-        list-style: none;
-        padding: 0;
-        margin: 22px 0 26px;
-        counter-reset: step;
-      }
-      #steps li {
-        position: relative;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        color: var(--muted);
-        font-size: 14px;
-        font-weight: 550;
-        counter-increment: step;
-      }
-      #steps li + li {
-        margin-top: 22px;
-      }
-      #steps span {
-        border-radius: 50%;
-        border: 1px solid #d3d9e6;
-        display: grid;
+        min-height: 94svh;
         place-items: center;
-        width: 31px;
-        height: 31px;
-        background: white;
-        flex: none;
+        padding: 32px 22px;
+        text-align: center;
       }
-      #steps li:not(:last-child):after {
-        content: '';
-        position: absolute;
-        left: 15px;
-        top: 31px;
-        height: 22px;
-        border-left: 1px solid #d3d9e6;
+      .sign-in {
+        width: min(100%, 360px);
       }
-      #steps span:before {
-        content: counter(step);
-        font-size: 13px;
-        font-weight: 660;
+      .sign-in .logo {
+        width: 76px;
+        margin-bottom: 18px;
       }
-      #steps .done span {
-        background: #dcf4ed;
-        color: var(--green);
-        border-color: transparent;
+      .sign-in h1 {
+        font-size: 32px;
       }
-      #steps .done span:before {
-        content: '✓';
-        font-size: 16px;
+      #intro {
+        color: var(--secondary);
       }
-      #steps [aria-current] {
-        color: var(--accent);
-        font-weight: 700;
-      }
-      #steps [aria-current] span {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: white;
-        box-shadow: 0 0 0 4px #e5e3ff;
-      }
-      .host {
-        display: flex;
-        gap: 7px;
-        padding-top: 18px;
-        border-top: 1px solid var(--line);
-        font-size: 12px;
-        color: var(--muted);
-      }
-      .host svg {
-        width: 15px;
-      }
-      .step-bottom {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-top: 14px;
-      }
-      .step-bottom:has(button:not([hidden])) {
-        border-top: 1px solid var(--line);
-        padding-top: 12px;
-      }
-      #configure summary,
-      .group > summary {
-        color: var(--muted);
-        font-weight: 600;
-        font-size: 14px;
-      }
-      .directions {
-        padding-left: 22px;
-        line-height: 1.55;
-      }
-      .directions li::marker {
-        color: var(--accent);
-        font-weight: 700;
-      }
-      .copy-field,
-      .check-line {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        flex-wrap: wrap;
-        background: #f5f6fd;
-        border-radius: 12px;
-        padding: 15px;
-        font-size: 14px;
-      }
-      #script-target {
-        overflow-wrap: anywhere;
-        font-weight: 620;
-      }
-      #script {
-        white-space: pre;
-        word-break: normal;
-        overflow: auto;
-        font-size: 12px;
-      }
-      #probe-note {
-        flex: 1 1 175px;
-      }
-      #gmail-ready,
-      #client-status,
-      #project-result {
-        background: #e6f8f1;
-        padding: 12px;
-        border-radius: 10px;
-        color: var(--green) !important;
-      }
-      #gmail-ready.error,
-      #client-status.error,
-      #connection-error {
-        background: #fff0ee;
-        color: #9d382a !important;
-        padding: 14px;
-        margin: 0 0 18px;
-        border-radius: 10px;
-      }
-      #client-file {
-        font-size: 14px;
-      }
-      #google-form {
-        gap: 6px;
-      }
-      #google-form #manual-client label {
-        margin: 12px 0;
-      }
-      #save-google {
-        margin-top: 8px;
-      }
-      #connect-home {
-        display: inline-block;
-        margin: 6px 8px 0 0;
-      }
-      #task .rowform label {
-        flex-basis: 100%;
-      }
-      #task #device-help {
-        color: var(--muted);
-      }
-      #account-tools {
-        margin: 20px auto;
-      }
-      #account-tools > summary {
-        font-weight: 600;
-        font-size: 14px;
-        margin-bottom: 16px;
-        color: var(--muted);
-      }
-      #overview,
-      #accounts {
-        display: grid;
-        gap: 16px;
-      }
-      #project-footer {
-        flex-wrap: wrap;
-        margin-bottom: 20px;
-      }
-      #accounts .mail-account {
-        padding: 23px 26px 8px;
-        overflow-wrap: anywhere;
-      }
-      .address {
-        display: flex;
-        align-items: center;
-        gap: 13px;
-      }
-      .address strong {
-        font-size: 19px;
-        line-height: 1.3;
-        overflow-wrap: anywhere;
-      }
-      .address .icon {
-        width: 42px;
-        height: 42px;
-        border-radius: 13px;
-        display: grid;
-        place-items: center;
-        background: var(--soft);
-        color: var(--accent);
-        flex: none;
-      }
-      .address .icon svg {
-        width: 22px;
-        height: 22px;
-      }
-      .address .small {
-        margin-top: 3px;
-        font-size: 13px;
-      }
-      .mail-links {
-        gap: 10px 24px;
-        margin: 20px 0 16px;
-      }
-      .mail-links div {
-        font-size: 14px;
-        font-weight: 580;
-      }
-      .mail-account .status-copy,
-      #check-device h3 {
-        overflow-wrap: anywhere;
-      }
-      .mail-account .status-copy {
-        margin: 6px 0 18px;
-        color: var(--muted);
-        font-size: 14px;
-      }
-      .group {
-        border-top: 1px solid var(--line);
-        padding: 0;
-      }
-      .group > summary {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        list-style: none;
-        color: var(--ink);
-        padding: 16px 0;
-      }
-      .group > summary::-webkit-details-marker {
+      #intro:empty {
         display: none;
       }
-      .group > summary svg {
-        color: var(--muted);
+      #login button {
+        margin-top: 26px;
       }
-      .group > summary:after {
-        content: '';
-        width: 7px;
-        height: 7px;
-        margin: 0 6px 2px auto;
-        border-right: 2px solid #7c88a2;
-        border-bottom: 2px solid #7c88a2;
-        transform: rotate(45deg);
+      #code,
+      #manual-pair {
+        display: block;
+        margin-top: 8px;
+        font-variant-numeric: tabular-nums;
       }
-      .group[open] > summary:after {
-        transform: rotate(225deg);
+      #pending {
+        margin-top: 24px;
       }
-      .group[open] {
-        padding-bottom: 18px;
+      #journey,
+      #account-tools {
+        max-width: 556px;
+        margin: auto;
       }
-      .group > details {
-        margin-top: 12px;
+      #journey {
+        padding: 32px;
       }
-      .group .mail-actions {
-        margin-top: 12px;
-      }
-      .mail-account .warning {
-        color: #9d4115;
-      }
-      .troubleshooting {
-        margin: -4px 0 16px;
+      #progress {
+        margin-bottom: 22px;
+        color: var(--secondary);
         font-size: 14px;
       }
-      .troubleshooting summary {
-        color: var(--accent);
-        font-weight: 600;
+      progress {
+        flex: 1;
+        height: 5px;
+        border-radius: 4px;
+        appearance: none;
+        border: 0;
+        background: var(--field);
       }
-      .troubleshooting ol {
-        padding-left: 20px;
-        margin: 10px 0;
-        color: var(--muted);
+      progress::-webkit-progress-bar {
+        background: var(--field);
+        border-radius: 4px;
       }
-      .troubleshooting li + li {
-        margin-top: 6px;
+      progress::-webkit-progress-value {
+        background: var(--blue);
+        border-radius: 4px;
       }
-      .mail-account .remedy {
-        margin: 0 0 16px;
+      progress::-moz-progress-bar {
+        background: var(--blue);
+        border-radius: 4px;
       }
-      .mail-account .mail-links {
-        margin-bottom: 12px;
+      #task .section-title {
+        margin: 0;
       }
-      .mail-account .log {
+      #task .solid,
+      #new-device .solid {
+        margin-top: 20px;
+        width: 100%;
+      }
+      #task .bare,
+      #existing {
+        width: 100%;
+        justify-content: center;
+      }
+      #task details p,
+      #task p.small,
+      #new-device details p,
+      #alert-note p,
+      #login-values .small {
+        margin-top: 2px;
+        font-size: 14px;
+        color: var(--secondary);
+      }
+      label {
+        display: block;
+        margin: 18px 0 6px;
+        font-size: 15px;
+      }
+      input,
+      select,
+      textarea {
+        color: var(--ink);
+        background: var(--field);
+        border-radius: 11px;
+        border: 1px solid transparent;
+        display: block;
+        width: 100%;
+        min-width: 0;
+        margin-top: 7px;
+        padding: 10px 12px;
+        font-size: 16px;
+        font-weight: 400;
+        min-height: 46px;
+      }
+      input[type='file'] {
+        color: var(--secondary);
+      }
+      input::file-selector-button {
+        background: none;
+        border: 0;
+        color: var(--blue);
+        font-size: 15px;
+        padding: 0 6px 0 0;
+        cursor: pointer;
+      }
+      #single-account,
+      #multiple-accounts {
+        font-size: 14px;
+        color: var(--secondary);
+      }
+      #manual-client label {
+        margin: 6px 0 16px;
+      }
+      code,
+      pre {
+        font:
+          14px/1.45 ui-monospace,
+          SFMono-Regular,
+          Consolas,
+          monospace;
+      }
+      pre {
+        padding: 14px;
+        overflow: auto;
+        max-height: 240px;
+        border-radius: 10px;
+        color: var(--ink);
+        background: var(--field);
+        margin: 0;
+      }
+      ol {
+        padding-left: 22px;
+      }
+      li {
+        padding-left: 4px;
+      }
+      li + li {
         margin-top: 10px;
       }
-      .mail-account textarea {
-        width: 100%;
+      li::marker {
+        color: var(--secondary);
       }
-      .mail-account .address > div {
-        min-width: 0;
-      }
-      .danger {
-        color: #ae3a32;
-      }
-      .diag-info,
-      .counts {
-        font-size: 13px;
-        line-height: 1.6;
-        color: var(--muted);
-      }
-      #devices .device {
+      #setup-help {
         border-top: 1px solid var(--line);
-        margin-top: 14px;
+        margin-top: 12px;
+        padding-top: 6px;
+      }
+      #setup-help button {
+        font-weight: 600;
+      }
+      #task #copy-script {
+        margin-top: 4px;
+      }
+      .check-line,
+      .copy-field {
+        display: flex;
+        align-items: center;
         gap: 10px;
+        flex-wrap: wrap;
+        justify-content: space-between;
       }
-      .device > div:first-child {
-        font-weight: 620;
+      .copy-field {
+        padding: 14px;
+        background: var(--field);
+        border-radius: 12px;
       }
-      .device small {
-        font-weight: 400;
+      #probe-note,
+      #script-target {
+        color: var(--secondary);
+        font-size: 15px;
       }
-      .device .badge {
-        margin-left: 4px;
-        vertical-align: middle;
+      #client-status:not(.error),
+      .success-note,
+      #gmail-ready:not(.error) {
+        color: var(--green);
+        font-size: 14px;
       }
-      .device-filter {
-        width: 100%;
+      #task #gmail-ready,
+      #task #client-status {
         margin-top: 12px;
       }
-      #devices button {
-        font-size: 13px;
-        padding: 8px 11px;
+      #task #gmail-ready:not(.error) {
+        color: var(--green);
       }
-      #devices .mail-actions {
-        gap: 6px;
+      #task #client-status.error,
+      #task #gmail-ready.error {
+        color: var(--red);
       }
-      #devices .mail-actions button:last-child {
-        color: #99382f;
-      }
-      #check-device {
-        padding: 18px 0 0;
-        border-top: 1px solid var(--line);
+      #account-tools {
         margin-top: 18px;
       }
-      #check-device h3 {
+      #device-home #new-device,
+      #device-home #check-device {
+        padding: var(--pad);
+        margin-bottom: 16px;
+      }
+      #device-help {
+        margin-top: 10px;
+      }
+      #device-home #device-help {
+        margin-top: 0;
+      }
+      #box:disabled {
+        appearance: none;
+        opacity: 1;
+        color: var(--ink);
+        background: transparent;
+        padding: 0;
         margin: 0;
-        font-size: 17px;
-        overflow-wrap: anywhere;
-        flex: 1;
-        min-width: 0;
+        min-height: 28px;
+      }
+      #check-device {
+        margin-top: 18px;
+      }
+      #checking-mailbox {
+        margin-bottom: 12px;
       }
       #milestones {
-        list-style: none;
         padding: 0;
+        list-style: none;
         margin: 12px 0;
       }
       #milestones li {
         display: flex;
         align-items: center;
-        gap: 9px;
+        gap: 12px;
+        margin: 0;
         padding: 6px 0;
-        font-size: 14px;
-        color: var(--muted);
+        font-size: 15px;
       }
-      #milestones li:before {
-        content: '…';
-        border-radius: 50%;
-        color: var(--muted);
-        background: #eff1f7;
-        display: grid;
-        place-items: center;
-        width: 22px;
-        height: 22px;
+      #milestones li::before {
+        content: '';
         flex: none;
-        font-weight: 650;
+        width: 17px;
+        height: 17px;
+        border-radius: 50%;
+        box-shadow: inset 0 0 0 1.5px var(--line);
       }
-      #milestones .done {
-        color: var(--green);
-      }
-      #milestones .done:before {
-        content: '✓';
-        color: var(--green);
-        background: #dcf4ed;
+      #milestones .done::before {
+        box-shadow: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8l3 3 5-6' fill='none' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E");
       }
       #finish-setup {
-        margin-top: 14px;
+        display: flex;
+        margin: 4px auto 0;
       }
-      #check-result {
-        font-weight: 550;
+      #finish-setup.solid {
+        width: 100%;
       }
-      #instructions #check-device {
-        padding-bottom: 14px;
+
+      /* Device credentials */
+      dialog {
+        color: var(--ink);
+        width: min(100% - 28px, 480px);
+        padding: 0 var(--pad) var(--pad);
+        border: 0;
+        max-height: 90svh;
+        box-shadow: 0 15px 60px #0002;
       }
-      #instructions .small {
-        font-size: 13px;
+      dialog::backdrop {
+        background: #10101862;
+        backdrop-filter: blur(5px);
       }
-      .step-bottom button.bare {
-        padding-left: 0;
+      body:has(dialog[open]) {
+        overflow: hidden;
       }
-      #login #code {
-        overflow-wrap: anywhere;
+      dialog > .spread {
+        position: sticky;
+        top: 0;
+        background: var(--panel);
+        padding-block: 12px;
       }
-      #login #manual-pair {
-        font-size: 13px;
+      dialog h2 {
+        font-size: 22px;
+      }
+      #close {
+        height: 44px;
+        width: 44px;
+        flex: none;
+        color: var(--secondary);
+        font-weight: 600;
+        justify-content: center;
+        border-radius: 50%;
+        background: var(--field);
+      }
+      #login-values {
+        border-radius: 14px;
+        background: var(--field);
+        padding: 6px 16px 14px;
+      }
+      #login-values .spread {
+        color: var(--secondary);
+        font-size: 14px;
+      }
+      #login-values code {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5em;
+        font-size: clamp(16px, 4.65vw, 20px);
+        color: var(--ink);
+        font-weight: 600;
         user-select: all;
-        overflow-wrap: anywhere;
       }
-      @media (max-width: 800px) {
-        #journey {
+      #login-values .small {
+        margin-top: 10px;
+      }
+      #instructions dl {
+        margin-block: 18px;
+      }
+      #instructions dd {
+        user-select: all;
+      }
+      #instructions > .small {
+        margin-top: 4px;
+      }
+      #dialog-check:not(:empty) {
+        margin-top: 18px;
+        border-top: 1px solid var(--line);
+      }
+      @media (hover: hover) {
+        button:not(:disabled):hover,
+        summary:hover {
+          text-decoration: underline;
+          text-underline-offset: 3px;
+        }
+        .summary:hover,
+        .switch button:hover {
+          background: var(--hover);
+          text-decoration: none;
+        }
+        .solid:not(:disabled):hover {
+          text-decoration: none;
+          background: #005cbd;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        summary::after,
+        button,
+        .summary {
+          transition:
+            transform 0.16s,
+            opacity 0.16s,
+            background-color 0.16s;
+        }
+        #refresh:disabled svg {
+          animation: turn 0.8s linear infinite;
+        }
+        @keyframes turn {
+          to {
+            transform: rotate(360deg);
+          }
+        }
+      }
+      @media (max-width: 580px) {
+        :root {
+          --pad: 18px;
+          --radius: 16px;
+        }
+        .wrap {
+          width: calc(100% - 32px);
+        }
+        header .wrap {
+          min-height: 58px;
+        }
+        main {
+          padding-top: 20px;
+        }
+        h1,
+        h2 {
+          font-size: 22px;
+        }
+        .brand {
+          font-size: 19px;
+        }
+        .logo {
+          width: 30px;
+        }
+        .section-title {
+          margin-bottom: 6px;
+        }
+        #device-home:has(#access:not([hidden])) {
+          margin-top: 20px;
+        }
+        .summary {
+          grid-template-columns: 24px minmax(0, 1fr) auto;
+          column-gap: 12px;
+          padding: 18px var(--pad);
+          font-size: 16px;
+        }
+        .summary > svg {
+          width: 25px;
+          height: 25px;
+        }
+        .identity {
           display: block;
         }
-        #journey aside {
-          padding: 0 0 18px;
-        }
-        #steps {
+        .meta,
+        .mail-links {
           display: flex;
-          gap: 5px;
-          margin: 10px 0 0;
+          flex-flow: row wrap;
+          align-items: center;
+          gap: 4px 12px;
         }
-        #steps li,
-        #steps li + li {
-          height: 5px;
-          flex: 1;
-          border-radius: 5px;
-          overflow: hidden;
-          font-size: 0;
+        .meta {
+          margin-top: 5px;
+        }
+        .identity small:not(:empty),
+        .count {
+          font-size: 13px;
           margin: 0;
-          background: #dee3ee;
         }
-        #steps li[aria-current] {
-          background: var(--accent);
-        }
-        #steps li.done {
-          background: #21957e;
-        }
-        #steps span,
-        .host,
-        #steps li:after {
+        .mail-links:has(.count:not([hidden])) + small {
           display: none;
         }
-        #task .card,
-        #accounts .mail-account {
-          padding: 20px;
+        footer {
+          margin: 8px 4px 0;
+        }
+        footer button,
+        #refresh {
+          font-size: 14px;
+        }
+        #journey {
+          padding: 22px var(--pad);
         }
         #task h2 {
-          font-size: 21px;
+          font-size: 24px;
         }
-        .address strong {
-          font-size: 16px;
+        .switch button {
+          font-size: 13px;
         }
-        .address .icon {
-          width: 34px;
-          height: 34px;
+        .item {
+          gap: 6px;
         }
-        .mail-links {
-          gap: 8px 16px;
-        }
-        .mail-links div {
-          justify-content: space-between;
-          width: 100%;
-        }
-        #access > .spread {
-          flex-wrap: wrap;
-        }
-        #project-footer .small {
-          width: 100%;
-        }
-        #accounts .mail-account {
-          padding-bottom: 6px;
-        }
-        #task input,
-        #task select {
-          font-size: 16px;
+        .item time {
+          font-size: 12px;
         }
       }
     </style>
@@ -1231,79 +942,43 @@
   <body>
     <svg width="0" height="0" hidden aria-hidden="true">
       <defs>
-        <symbol id="plane" viewBox="0 0 24 24"><path d="M21 3 3 10l8 3 3 8zM11 13 21 3" /></symbol>
+        <symbol id="plane" viewBox="0 0 40 40">
+          <path fill="currentColor" stroke="none" d="M6 19 33 7 21 34 17 23 27 13 15 21Z" />
+        </symbol>
         <symbol id="phone" viewBox="0 0 24 24">
-          <rect x="5" y="2" width="14" height="20" rx="3" />
-          <path d="M11 18h2M10 5h4" />
+          <rect x="6" y="1.75" width="12" height="20.5" rx="3" />
+          <path d="M10 19.5h4M11 4h2" />
         </symbol>
         <symbol id="reload" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.4 6.6M20 5v6h-6" /></symbol>
-        <symbol id="write" viewBox="0 0 24 24">
-          <path d="M12 5H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-6M10 11l8-8 3 3-8 8-4 1z" />
-        </symbol>
         <symbol id="mail" viewBox="0 0 24 24">
           <rect x="2" y="5" width="20" height="14" rx="3" />
           <path d="m3 7 9 6 9-6" />
         </symbol>
-        <symbol id="time" viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 7v5l3 2" />
-        </symbol>
-        <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5" /></symbol>
-        <symbol id="clip" viewBox="0 0 24 24">
-          <path d="m9 13 7-7a2 2 0 0 1 3 3l-9 9a4 4 0 0 1-6-6l9-9a6 6 0 0 1 9 9l-9 9" />
-        </symbol>
-        <symbol id="signout" viewBox="0 0 24 24"><path d="M9 4H4v16h5m-1-8h13l-5-5m5 5-5 5" /></symbol>
-        <symbol id="lock" viewBox="0 0 24 24">
-          <rect x="5" y="10" width="14" height="11" rx="3" />
-          <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" />
-        </symbol>
-        <symbol id="settings" viewBox="0 0 24 24">
-          <path d="M3 7h5m5 0h8M3 17h10m5 0h3" />
-          <circle cx="10.5" cy="7" r="2.5" />
-          <circle cx="15.5" cy="17" r="2.5" />
+        <symbol id="copy-icon" viewBox="0 0 24 24">
+          <rect x="8" y="8" width="13" height="14" rx="2.8" />
+          <path d="M5 16h-.3A2.7 2.7 0 0 1 2 13.3V5a3 3 0 0 1 3-3h8.3A2.7 2.7 0 0 1 16 4.7V5" />
         </symbol>
       </defs>
     </svg>
     <section id="login">
-      <div class="card">
-        <div class="brand">
-          <span class="logo"
-            ><svg><use href="#plane" /></svg></span
-          >Mail Relay
-        </div>
-        <svg id="illustration" viewBox="0 0 330 124" aria-hidden="true">
-          <g stroke="#b7b1f6" stroke-dasharray="3 5">
-            <path d="M1 96C67 124 87 48 140 72S183 17 142 33 179 121 265 48 304 36 344 60" />
-          </g>
-          <g transform="rotate(-11,76,60)" stroke="#5548d2" stroke-width="2.3">
-            <rect x="43" y="39" width="66" height="46" rx="8" fill="#fff" />
-            <path d="m46 44 26 20q4 3 8 0l26-20" fill="#dfdcff" />
-          </g>
-          <g transform="rotate(9,250,61)" stroke="#364372" stroke-width="2.5">
-            <rect x="226" y="17" width="48" height="90" rx="10" fill="#fff" />
-            <path d="M243 24h14m-11 76h8" />
-            <rect x="214" y="43" width="72" height="28" rx="7" stroke="none" fill="#5548d2" />
-            <path d="M242 53h32m-32 8h20" stroke="#c6bffc" />
-            <path d="M222 56h4l2-6 3 12 2-6h3" stroke="white" stroke-width="1.6" />
-          </g>
-          <path stroke="#897dfa" d="M24 21h9m-4-4v8m166 67h9m-4-4v8M298 27h9m-4-4v8" />
-        </svg>
-        <h1 id="login-title">Sign in to your relay</h1>
-        <p id="intro">Use your passkey to manage Gmail push and device access.</p>
+      <div class="sign-in">
+        <span class="logo"
+          ><svg aria-hidden="true"><use href="#plane" /></svg
+        ></span>
+        <h1 id="login-title">Mail Relay</h1>
+        <p id="intro"></p>
         <p id="setup-warning" role="alert" class="hint" hidden>
           This setup link expired or is invalid. Open the original link or use manual approval below.
         </p>
         <div id="pending" hidden>
           <label>Public pairing ID</label><strong id="code"></strong>
           <p>
-            If you used an expired link or opened the public address, approve this ID within 30 minutes. In
-            the original installation directory, run<br /><code id="manual-pair"></code><br />Then check
-            approval here.
+            Approve this ID within 30 minutes. In the installation directory, run
+            <code id="manual-pair"></code>
           </p>
         </div>
         <button id="retry-login" hidden>Try again</button>
         <button type="button" id="unlock" disabled class="solid">Preparing sign-in…</button>
-        <p class="small">Private console · 15-minute session</p>
       </div>
     </section>
     <div id="app" hidden>
@@ -1314,49 +989,21 @@
               ><svg><use href="#plane" /></svg></span
             >Mail Relay
           </div>
-          <div class="row">
-            <button id="setup">
-              <svg><use href="#phone" /></svg>Exchange setup</button
-            ><button class="bare" id="logout" title="Sign out" aria-label="Sign out">
-              <svg><use href="#signout" /></svg>
-            </button>
-          </div>
+          <button id="logout">Sign out</button>
         </div>
       </header>
       <main class="wrap">
-        <div class="intro spread">
-          <div>
-            <h1 id="page-title">Set up Mail Relay</h1>
-            <p id="subtitle">Get Gmail push in your preferred mail app.</p>
-          </div>
-          <button aria-label="Refresh dashboard status" title="Refresh dashboard status" id="refresh">
-            <svg><use href="#reload" /></svg><span class="wide">Refresh</span>
-          </button>
-        </div>
         <p id="connection-error" class="hint" role="alert" hidden></p>
         <div id="journey" hidden>
-          <aside aria-label="Setup progress">
-            <div class="kicker" id="step-count"></div>
-            <ol id="steps">
-              <li><span></span>Secure your relay</li>
-              <li><span></span>Set up Google</li>
-              <li><span></span>Connect Gmail</li>
-              <li><span></span>Add your mail app</li>
-              <li><span></span>Check push</li>
-            </ol>
-            <div class="host">
-              <svg><use href="#lock" /></svg><span id="host"></span>
-            </div>
-          </aside>
+          <div class="spread" id="progress">
+            <div id="step-count"></div>
+            <progress aria-label="Setup progress" id="steps" max="5" value="2"></progress>
+          </div>
           <div id="task">
-            <section class="card pad panel" id="configure">
-              <div class="kicker" id="stage-label">Google Cloud</div>
+            <section id="configure">
               <h2 id="config-title">Choose your Google setup</h2>
               <div id="choose">
-                <p>
-                  Google sends Gmail updates through a Cloud project. Set it up once, preferably on a
-                  computer.
-                </p>
+                <p>A Google Cloud project lets Gmail notify your relay when mail arrives.</p>
                 <label
                   >Which Gmail accounts will you connect?
                   <select id="audience" form="google-form">
@@ -1365,14 +1012,14 @@
                   </select>
                 </label>
                 <p id="multiple-accounts">
-                  Choose External to add more addresses later. While your Google app is in Testing, you’ll
-                  usually need to reconnect every seven days.
+                  You can add more accounts later. In Testing mode, Google usually asks you to sign in every
+                  week.
                 </p>
                 <p id="single-account" hidden>
-                  Personal avoids weekly reconnection. Google permanently limits the project to its creator’s
-                  account. If you don’t see Personal in Google, choose External here.
+                  This choice is permanent. Only your account can connect, with no weekly sign-in. If Personal
+                  is unavailable, choose External.
                 </p>
-                <button id="new-script" class="solid">New project <span aria-hidden="true">→</span></button>
+                <button id="new-script" class="solid">New project</button>
                 <button id="existing" class="bare">Use an existing project</button>
               </div>
               <div id="project-input" hidden>
@@ -1389,17 +1036,14 @@
                     maxlength="30"
                   />
                 </label>
-                <p class="small">
-                  Use the ID from Google Cloud, including any hyphens. Keep this same project for all steps.
-                </p>
+                <p class="small">Copy the project ID from Google Cloud, including hyphens.</p>
                 <div id="setup-actions"><button id="show-script" class="solid">Resume setup</button></div>
               </div>
               <div id="review" hidden>
                 <p id="script-target"></p>
                 <ol class="directions" id="script-work">
                   <li>
-                    Copy the setup script. It enables Gmail and sets up push in Google Cloud. It won’t link a
-                    billing account.
+                    Copy the script to enable Gmail and push. It won’t link a billing account.
                     <details>
                       <summary>Review script</summary>
                       <pre id="script"></pre>
@@ -1411,18 +1055,16 @@
                     <a href="https://shell.cloud.google.com/" target="_blank" rel="noopener noreferrer"
                       >Google Cloud Shell
                     </a>
-                    as the project owner. Paste the whole block, press Return and authorize Google if asked.
+                    as the project owner. Paste the script and press Return.
                   </li>
-                  <li>
-                    Return here when you see <b>Test event sent</b>. A new project can take several minutes.
-                  </li>
+                  <li>Return when you see <b>Test event sent</b>. This may take a few minutes.</li>
                 </ol>
                 <div class="check-line">
-                  <span id="probe-note" role="status">Waiting for a signed test event…</span
+                  <span id="probe-note" role="status">Waiting for Google…</span
                   ><button id="check-project">Check now</button>
                 </div>
                 <details id="setup-help">
-                  <summary>Setup interrupted or no event?</summary>
+                  <summary>Having trouble?</summary>
                   <p>
                     Once Google creates the project, retry with <b>Resume setup</b>. Check that you’re signed
                     in as its owner. If project creation failed, start again with a new ID.
@@ -1503,7 +1145,6 @@
                     >OAuth client secret<input id="secret" type="password" required autocomplete="off"
                   /></label>
                 </details>
-                <p class="small" id="save-hint"></p>
                 <button class="solid" id="save-google">Save Google configuration</button>
               </form>
               <div class="step-bottom">
@@ -1511,18 +1152,17 @@
                 <button id="cancel-config" class="bare" hidden>Keep saved project</button>
               </div>
             </section>
-            <section class="card pad panel" id="authorize" hidden>
-              <div class="kicker">Google authorization</div>
-              <h2>Connect your Gmail account</h2>
-              <p id="connection-project"></p>
-              <p>
-                Authorize Mail Relay to read, organize, draft and send email. Each device you connect can use
-                these features immediately. Use a relay you trust.
-              </p>
-              <p class="small">
-                For a Personal project, use its creator’s account. For External, choose an address listed
-                under test users.
-              </p>
+            <section id="authorize" hidden>
+              <h2>Choose a mailbox</h2>
+              <p id="connection-project" class="small"></p>
+              <p>Each device you add can read, organize and send mail through this account.</p>
+              <details>
+                <summary>Which address can I use?</summary>
+                <p>
+                  For Personal, sign in as the project owner. For External, use an address on your test user
+                  list.
+                </p>
+              </details>
               <div id="connect-home"></div>
               <button class="bare" id="edit-google">Change Google setup</button>
             </section>
@@ -1533,29 +1173,30 @@
           <summary>Gmail status and troubleshooting</summary>
         </details>
         <div id="mail-home"></div>
-        <div id="overview">
-          <div id="accounts"></div>
-          <div class="spread" id="project-footer">
-            <span class="small" id="google-state"></span> <button id="connect" hidden>Connect Gmail</button>
+        <section id="overview">
+          <div class="spread section-title" id="project-footer">
+            <h1>Mailboxes</h1>
+            <button id="connect" hidden>Connect Gmail</button>
           </div>
-        </div>
+          <div id="accounts" class="list"></div>
+        </section>
         <div id="device-home">
-          <section class="card pad" id="access">
-            <div class="spread">
+          <section id="access">
+            <div class="spread section-title">
               <h2 id="access-title">Devices</h2>
-              <button id="add-device"><span aria-hidden="true">＋</span> Add device</button>
+              <button id="add-device">Add device</button>
             </div>
             <div id="new-device">
               <p id="gmail-ready" class="small" role="status" hidden></p>
-              <p id="device-help">
-                Use a new login for each device and mailbox. The password appears once. Sign in within 15 minutes.
-              </p>
-              <p class="small">
-                Requires Exchange ActiveSync, supported by Mail on iPhone and iPad. For Apple Mail on Mac,
-                use System Settings → Internet Accounts → Add Account → Google. The Mac connects directly to Gmail
-                and won’t appear here.
-              </p>
-              <form id="issue" class="rowform">
+              <p id="device-help">Use one login per device and mailbox. Sign in within 15 minutes.</p>
+              <details>
+                <summary>Which apps work?</summary>
+                <p>
+                  Use Exchange ActiveSync, available in Mail on iPhone and iPad. Apple Mail on Mac uses a
+                  different protocol. Add Google directly in Internet Accounts on your Mac.
+                </p>
+              </details>
+              <form id="issue">
                 <label>Mailbox<select id="box"></select></label>
                 <label
                   >Device name<input
@@ -1568,7 +1209,7 @@
                 <button class="solid">Create app password</button>
               </form>
             </div>
-            <div id="devices"></div>
+            <div id="devices" class="list"></div>
             <div id="check-home">
               <section id="check-device" hidden>
                 <div class="spread">
@@ -1578,26 +1219,32 @@
                 <div id="checking-mailbox" class="small"></div>
                 <ul id="milestones"></ul>
                 <p id="check-result" role="status"></p>
-                <p class="small" id="alert-note">
-                  On iPhone or iPad, open Settings → Apps → Mail → Notifications → Customize Notifications. Select
-                  this account and enable Alerts. Check each device for alerts separately.
-                </p>
+                <details id="alert-note">
+                  <summary>Turn on alerts</summary>
+                  <p>
+                    On iPhone or iPad, open Settings → Apps → Mail → Notifications → Customize Notifications.
+                    Select this account and turn on Alerts.
+                  </p>
+                </details>
                 <button type="button" id="finish-setup" hidden>Done</button>
               </section>
             </div>
           </section>
         </div>
+        <footer class="spread">
+          <button id="setup">Exchange setup</button>
+          <button id="refresh" title="Refresh status" aria-label="Refresh dashboard status">
+            <span id="subtitle"></span><svg aria-hidden="true"><use href="#reload" /></svg>
+          </button>
+        </footer>
       </main>
     </div>
     <dialog id="instructions" aria-labelledby="setupTitle">
       <div class="spread">
-        <h2 id="setupTitle">Connect your mail app</h2>
-        <button class="bare" id="close" aria-label="Close">✕</button>
+        <h2 id="setupTitle">Exchange setup</h2>
+        <button id="close" aria-label="Close">✕</button>
       </div>
-      <p id="login-help">
-        Choose Add device for each mailbox and device. Apple Mail on Mac doesn’t use ActiveSync.
-        Add the account through Google in Internet Accounts on your Mac instead.
-      </p>
+      <p id="login-help">Choose <b>Add device</b> for a new username and app password.</p>
       <div id="login-values" hidden>
         <div class="spread">
           <span>Username</span><button class="bare" id="copy-user" aria-label="Copy username">Copy</button>
@@ -1607,9 +1254,7 @@
           <span>Password</span><button class="bare" id="copy" aria-label="Copy password">Copy</button>
         </div>
         <code id="password" dir="ltr"></code>
-        <p>
-          Enter all 16 characters without spaces. This password is shown only once. Sign in within 15 minutes.
-        </p>
+        <p class="small">This password appears once. Enter it without spaces.</p>
         <p role="status" id="copy-status" hidden></p>
       </div>
       <dl>
@@ -1620,24 +1265,20 @@
         <dt>Domain</dt>
         <dd>Leave blank</dd>
       </dl>
-      <ol>
-        <li>
-          Choose Exchange ActiveSync in your mail app. On iPhone or iPad, open
-          <b>Settings → Apps → Mail → Mail Accounts → Add Account → Microsoft Exchange</b>.
-        </li>
-        <li>
-          Choose <b>Configure Manually</b>. Use your device username and app password, keep SSL on and enable
-          only <b>Mail</b>.
-        </li>
-        <li>
-          Open the Inbox once. In <b>Settings → Apps → Mail → Notifications → Customize Notifications</b>,
-          select this account and enable <b>Alerts</b>.
-        </li>
-      </ol>
-      <div class="hint">
-        Keep this password private. It allows reading, changing and sending mail. Cancel if prompted to
-        install a profile or accept device management.
-      </div>
+      <p>Choose <b>Microsoft Exchange</b> → <b>Configure Manually</b>. Keep SSL on and enable only Mail.</p>
+      <details id="iphone-help">
+        <summary>iPhone and iPad instructions</summary>
+        <ol>
+          <li>Open Settings → Apps → Mail → Mail Accounts → Add Account.</li>
+          <li>Select Microsoft Exchange. Enter your Gmail address, then choose Configure Manually.</li>
+          <li>Enter the settings above, save, and open the Inbox.</li>
+          <li>Under Mail → Notifications → Customize Notifications, turn on Alerts for this account.</li>
+        </ol>
+      </details>
+      <p class="small">
+        This login can read, change and send mail. Decline any request to install a profile or allow device
+        management.
+      </p>
       <div id="dialog-check"></div>
     </dialog>
     <div hidden role="status" id="notice"></div>
@@ -1650,13 +1291,11 @@
       window.addEventListener('hashchange', () => {
         if (location.hash.startsWith('#setup=')) location.reload()
       })
-      $('host').textContent = location.hostname
       const clock = (t) =>
         new Date(t).toLocaleTimeString([], {
           hour: '2-digit',
           minute: '2-digit',
           second: '2-digit',
-          hour12: false,
         })
       function toast(text, error = false) {
         clearTimeout(timer)
@@ -1671,6 +1310,7 @@
         $('user').textContent = ''
         $('email').textContent = 'Selected mailbox address'
         $('copy-status').hidden = true
+        $('iphone-help').open = false
         $('login-help').hidden = false
         $('login-values').hidden = true
       }
@@ -1691,7 +1331,6 @@
         $('auth-id').textContent = ''
         $('accounts').replaceChildren()
         $('account-tools').open = false
-        $('google-state').textContent = ''
         $('connection-error').textContent = ''
         $('connection-error').hidden = true
         clearLogin()
@@ -1702,6 +1341,7 @@
         $('box').replaceChildren()
         $('gmail-ready').textContent = ''
         $('issue').reset()
+        $('new-device').querySelector('details').open = false
       }
       async function owner(path, data = {}) {
         const r = await fetch('/owner/' + path, {
@@ -1735,7 +1375,7 @@
           ? pending
             ? 'Approve your passkey'
             : 'Secure your relay'
-          : 'Sign in to your relay'
+          : 'Mail Relay'
         $('unlock').textContent = challenge.join
           ? pending
             ? 'Check approval'
@@ -1743,11 +1383,11 @@
           : 'Sign in with passkey'
         $('intro').textContent = challenge.join
           ? invitation
-            ? 'Create a passkey on this device. Then sign in to connect Gmail and set up push.'
+            ? 'Create a passkey on this device to protect Mail Relay.'
             : pending
               ? 'Only approve a pairing ID from your own device.'
               : 'Open the private setup link printed by the installer for automatic approval. You can also create a passkey here and approve it in the terminal.'
-          : 'Use your passkey to manage Gmail push and device access.'
+          : ''
         $('unlock').disabled = false
       }
       async function signIn() {
@@ -1804,44 +1444,74 @@
                   : !r.push
                     ? '✓ Gmail connected · Checks every 15 minutes'
                     : h.expires > Date.now()
-                      ? '✓ Gmail connected · Watch active'
+                      ? '✓ Gmail push active'
                       : 'Gmail connected · Waiting for push'
             if (!h || h.failed || h.needsAuthorization || (r.push && !(h.expires > Date.now())))
               option.dataset.problem = 'yes'
             return option
           }),
         )
+        $('box').disabled = r.accounts.length === 1
         const choice =
           r.accounts.find((a) => a.id === current && !a.health?.needsAuthorization) ??
           r.accounts.find((a) => !a.health?.needsAuthorization)
         if (choice) $('box').value = choice.id
+        const expanded = new Set(
+          [...$('devices').querySelectorAll('details[open]')].map((x) => x.dataset.login),
+        )
         $('devices').replaceChildren()
         for (const d of r.devices) {
-          const row = document.createElement('div'),
-            description = document.createElement('div'),
-            small = document.createElement('small'),
-            button = document.createElement('button')
+          const row = document.createElement('details')
           row.className = 'device'
           row.dataset.login = d.user
-          description.textContent = d.name
+          row.open = expanded.has(d.user)
+          row.innerHTML = `
+            <summary class="summary">
+              <svg aria-hidden="true"><use href="#phone"/></svg>
+              <span class="identity">
+                <strong></strong>
+                <span class="meta"><span class="badge"></span><small></small></span>
+              </span>
+            </summary>
+            <div class="body">
+              <p class="small"></p>
+              <div class="mail-actions"></div>
+            </div>`
+          row.querySelector('strong').textContent = d.name
           const account = r.accounts.find((a) => a.id === d.box)
           const h = account?.health?.devices.find((x) => x.user === d.user)
           let status = d.state
           if (account?.health?.needsAuthorization && d.state !== 'Expired') status = 'Reconnect Gmail'
           else if (h) status = !h.synced ? 'Waiting for Inbox sync' : h.listening ? 'Listening' : 'Idle'
           else if (d.state === 'Connected') status = 'Status unavailable'
-          const badge = document.createElement('span')
-          badge.className = status === 'Listening' ? 'badge on' : 'badge'
+          const badge = row.querySelector('.badge')
+          badge.classList.toggle('on', status === 'Listening')
           badge.textContent = status
-          description.append(' ', badge)
-          small.textContent = [account?.email, h?.lastSync && 'Last sync ' + dateTime(h.lastSync)]
-            .filter(Boolean)
-            .join(' · ')
-          description.append(small)
+          const last = h?.lastSync ? 'Last sync ' + when(h.lastSync) : ''
+          const multiple = r.accounts.length > 1
+          row.querySelector('small').textContent = multiple ? account.email : last
+          const note = row.querySelector('p')
+          const hint =
+            status === 'Idle'
+              ? 'Mail can pause between checks. Open the Inbox if alerts stop.'
+              : status === 'Waiting for Inbox sync'
+                ? 'Open the Exchange Inbox on this device.'
+                : d.state === 'Expired'
+                  ? 'Revoke this unused login and create a new one.'
+                  : d.state === 'Waiting for setup'
+                    ? 'Sign in by ' +
+                      shortTime(d.created + 900000) +
+                      '. Lost the password? Revoke this login and create another.'
+                    : ''
+          note.textContent = [multiple && last, hint].filter(Boolean).join('. ')
+          note.hidden = !note.textContent
+          const button = document.createElement('button')
+          button.className = 'danger'
           button.textContent = 'Revoke'
           button.onclick = async () => {
             const login = d.label + ' (' + d.user + ')'
-            if (!confirm('Revoke ' + login + ' for ' + account.email + '? Other logins will keep working.')) return
+            if (!confirm('Revoke ' + login + ' for ' + account.email + '? Other logins will keep working.'))
+              return
             try {
               await owner('revoke', { user: d.user })
               if (watching?.user === d.user) stopDeviceCheck()
@@ -1850,8 +1520,7 @@
               toast(e.message, true)
             }
           }
-          const actions = document.createElement('div')
-          actions.className = 'mail-actions'
+          const actions = row.querySelector('.mail-actions')
           if (
             d.state !== 'Expired' &&
             account?.health &&
@@ -1867,20 +1536,17 @@
             actions.prepend(check)
           }
           actions.append(button)
-          row.append(description, actions)
           $('devices').append(row)
         }
       }
-      function entry(list, title, note, time, icon, good) {
+      function entry(list, title, note, time) {
         const item = document.createElement('div')
         item.className = 'item'
-        item.innerHTML =
-          '<span class="mark"><svg><use/></svg></span><div><strong></strong><small></small></div><time></time>'
-        if (good) item.firstChild.classList.add('good')
-        item.querySelector('use').setAttribute('href', '#' + icon)
+        item.innerHTML = '<div><strong></strong><small></small></div><time></time>'
         item.querySelector('strong').textContent = title
         item.querySelector('small').textContent = note
-        item.querySelector('time').textContent = clock(time)
+        item.querySelector('time').textContent = isToday(time) ? clock(time) : when(time)
+        item.querySelector('time').dateTime = new Date(time).toISOString()
         item.querySelector('time').title = new Date(time).toLocaleString()
         list.append(item)
       }
@@ -1901,21 +1567,37 @@
       }
       const dateTime = (t) =>
         new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+      const isToday = (t) => new Date(t).toDateString() === new Date().toDateString()
+      const shortTime = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+      const when = (t) => (isToday(t) ? shortTime(t) : dateTime(t))
+      // Leave the original protocol details in the copied report.
+      function deliveryNote(note) {
+        return note
+          .replace('new to Inbox snapshot', 'new in Inbox')
+          .replace('Inbox change signaled', 'Asked the app to sync')
+          .replace('Sync reply · ', '')
+          .replace('Newest age ', 'Newest message age ')
+          .replace('Mail returned key after ', 'App confirmed sync after ')
+      }
       function activityPanel(title, events, delivery, devices, select) {
-        const details = document.createElement('details')
+        const details = document.createElement('section')
         details.className = delivery ? 'delivery' : 'activity'
-        details.innerHTML =
-          '<summary></summary><p class="small"></p><button></button><textarea readonly hidden rows="5"></textarea><div class="log"></div>'
-        details.querySelector('summary').textContent = title
-        details.querySelector('p').textContent = delivery
-          ? 'Up to 24 hours of Inbox activity. A returned sync key shows that Mail processed a reply. Only the device can confirm an alert.'
-          : 'Newest first. Copied reports omit addresses, device names and message contents.' +
-            (devices.length > 1 ? ' Shared Gmail events appear for every device.' : '')
+        details.setAttribute('aria-label', title)
+        details.innerHTML = `
+          <div class="log" tabindex="0" role="region"></div>
+          <div class="report-tools spread">
+            <span class="small"></span>
+            <button><svg aria-hidden="true"><use href="#copy-icon"/></svg>Copy</button>
+          </div>
+          <textarea readonly hidden rows="5"></textarea>`
+        details.querySelector('.small').textContent = delivery ? 'Last 24 hours' : 'Latest 50 events'
         const list = details.querySelector('.log')
         const copy = details.querySelector('button')
         const manual = details.querySelector('textarea')
         manual.setAttribute('aria-label', title + ' for manual copy')
-        copy.textContent = delivery ? 'Copy delivery history' : 'Copy recent activity'
+        list.setAttribute('aria-label', title)
+        copy.setAttribute('aria-label', delivery ? 'Copy delivery history' : 'Copy recent activity')
+        copy.title = 'Copy without addresses, device names or message content'
         function render() {
           const selected = select.selectedIndex
           const visible = events
@@ -1928,11 +1610,11 @@
           if (!visible.length) list.textContent = 'No events yet.'
           const lines = ['Mail Relay · ' + title]
           for (const { time, action, note, device } of visible) {
-            const tag = device === 0
-              ? ' · Former device'
-              : device && devices.length > 1 ? ' · Device ' + device : ''
+            const tag =
+              device === 0 ? ' · Former device' : device && devices.length > 1 ? ' · Device ' + device : ''
             const label = tag && devices[device - 1]?.name
-            entry(list, action + (label ? ' · ' + label : tag), note, time, 'pulse', false)
+            const suffix = label ? ' · ' + label : tag
+            entry(list, selected > 0 ? action : action + suffix, delivery ? deliveryNote(note) : note, time)
             lines.push(
               new Date(time).toLocaleString() +
                 '.' +
@@ -1983,7 +1665,9 @@
         // Disambiguate equal names within a mailbox. The login stays
         // private to the dashboard and is never included in reports.
         next.devices = next.devices.map((d) => {
-          const duplicate = next.devices.some((x) => x.box === d.box && x.user !== d.user && x.label === d.label)
+          const duplicate = next.devices.some(
+            (x) => x.box === d.box && x.user !== d.user && x.label === d.label,
+          )
           return { ...d, name: duplicate ? d.label + ' (' + d.user + ')' : d.label }
         })
         profile = next
@@ -2033,14 +1717,13 @@
       // between dashboard refreshes, so avoid a countdown that goes stale.
       function scheduled(label, at) {
         if (!at || at <= Date.now()) return ''
-        return ' ' + label + ' at ' + dateTime(at) + '.'
+        return ' ' + label + ' at ' + when(at) + '.'
       }
       function recovery(h, push) {
         if (!h) return { message: 'Mailbox status is unavailable. Refresh the dashboard to check again.' }
         if (h.needsAuthorization)
           return {
-            message:
-              'Google access needs renewal. Reconnect this Gmail address to resume delivery. Your device logins stay the same.',
+            message: 'Sign in again to resume delivery. Your device logins stay the same.',
             reconnect: true,
           }
         const limited = h.limited || h.watchIssue === 'quota'
@@ -2049,24 +1732,20 @@
             message:
               (limited
                 ? 'Google is limiting requests. The relay will retry automatically.'
-                : 'The relay couldn’t check Gmail. It will retry automatically.') +
-              scheduled('Next scheduled check', h.nextCheck) +
-              (limited ? '' : ' You can retry sooner to check for new mail.'),
+                : 'The relay will retry automatically.') + scheduled('Next scheduled check', h.nextCheck),
             retry: !limited,
           }
         if (push && (h.watchIssue || !(h.expires > Date.now()))) {
           const active = h.expires > Date.now()
           const state = active
             ? 'Push is still active, but Google didn’t renew it.'
-            : 'Gmail push is unavailable. The relay checks for mail every 15 minutes.'
+            : 'Checking every 15 minutes until push resumes.'
           return {
             message:
               state +
               (limited ? ' Google is limiting requests.' : '') +
               (active ? '' : scheduled('Next Inbox check', h.nextCheck)) +
-              (scheduled('Automatic push retry', h.retryWatchAt) ||
-                ' The relay will retry push automatically.') +
-              (limited || active ? '' : ' You can retry sooner to restore push.'),
+              (scheduled('Retrying push', h.retryWatchAt) || ' The relay will retry push automatically.'),
             retry: !limited && !active,
           }
         }
@@ -2094,8 +1773,11 @@
           editing = true
           history.replaceState(null, '', '/')
         }
-        $('connect').textContent = r.accounts.length ? 'Add Gmail account' : 'Connect Gmail'
-        $('connect').className = r.accounts.length ? '' : 'solid'
+        $('connect').textContent = r.accounts.length ? 'Add account' : 'Connect Gmail'
+        $('connect').className = r.accounts.length ? 'add' : 'solid'
+        const showingDelivery = new Set(
+          [...$('accounts').querySelectorAll('.reports')].map((x) => x.dataset.report),
+        )
         const filters = new Map(
           [...$('accounts').querySelectorAll('.device-filter')].map((x) => [x.dataset.box, x.value]),
         )
@@ -2106,112 +1788,104 @@
         for (const a of r.accounts) {
           const h = a.health
           const row = document.createElement('article')
-          row.className = 'mail-account card'
+          row.className = 'mail-account'
           row.innerHTML = `
-          <div class="address"><span class="icon"><svg><use href="#mail"/></svg></span><div><strong></strong><div class="small"></div></div></div>
-          <div class="mail-links"><div>Gmail push <span class="badge"></span></div><div>Devices <span class="badge"></span></div></div>
-          <p role="status" class="status-copy"></p>
-          <div class="remedy" hidden></div>
-          <details class="troubleshooting" hidden>
-            <summary>View troubleshooting steps</summary>
-            <ol>
-              <li>Check the device’s network connection and open the Exchange Inbox once.</li>
-              <li>Enable Push for the account if your mail app offers it. Leave the app running in the background.</li>
-              <li>On iPhone or iPad, open Settings → Apps → Mail → Notifications → Customize Notifications. Enable Alerts for this account.</li>
-              <li>Use Check push under Devices to see whether the app is listening again.</li>
-            </ol>
-          </details>
-          <details class="group"><summary><svg><use href="#pulse"/></svg>Activity</summary><div class="diag-info"></div></details>
-          <details class="group"><summary><svg><use href="#settings"/></svg>Manage account</summary><p class="small"></p><div class="mail-actions"></div></details>
-          `
+            <details class="mailbox">
+              <summary class="summary">
+                <svg aria-hidden="true"><use href="#mail"/></svg>
+                <span class="identity">
+                  <strong></strong>
+                  <span class="meta"><span class="mail-links"><span class="badge"></span><span class="count"></span></span><small></small></span>
+                </span>
+              </summary>
+              <div class="body">
+                <div class="reports">
+                  <div class="switch" role="group" aria-label="Activity">
+                    <button>Recent activity</button><button>Inbox delivery</button>
+                  </div>
+                </div>
+                <details class="manage">
+                  <summary>Manage account</summary>
+                  <dl></dl>
+                  <div class="mail-actions"></div>
+                </details>
+              </div>
+            </details>
+            <div class="problem">
+              <p role="status" class="status-copy"></p>
+              <div class="remedy" hidden></div>
+            </div>`
           row.querySelector('strong').textContent = a.email
           const devices = (h?.devices ?? []).map((d) => ({
             ...d,
             name: r.devices.find((x) => x.box === a.id && x.user === d.user)?.name || 'New device',
           }))
           const pending = r.devices.filter(
-            (d) => d.box === a.id && d.state === 'Waiting for setup' && !devices.some((x) => x.user === d.user),
+            (d) =>
+              d.box === a.id && d.state === 'Waiting for setup' && !devices.some((x) => x.user === d.user),
           )
           const total = devices.length + pending.length
-          const syncing = devices.filter((d) => !d.synced)
           const active = h && h.expires > Date.now()
           const issue = recovery(h, r.push)
           const reconnect = issue?.reconnect
           const listening = devices.filter((d) => d.synced && d.listening).length
-          const [push, mail] = row.querySelectorAll('.badge')
-          push.textContent = !h
-            ? 'Unknown'
-            : reconnect
-              ? 'Paused'
-              : h.failed
-                ? h.limited
-                  ? 'Rate limited'
-                  : 'Check failed'
-                : !r.push
-                  ? 'Polling'
-                  : active
-                    ? 'Active'
-                    : 'Inactive'
-          push.classList.toggle('on', !!active && !h.failed && !reconnect)
-          mail.textContent = !h
-            ? 'Unknown'
-            : reconnect
-              ? 'Paused'
-              : total > 1
-                ? listening + ' of ' + total + ' listening'
-                : !total
-                  ? 'No device'
-                  : pending.length
-                    ? 'Waiting for sign-in'
-                    : syncing.length
-                      ? 'Waiting for sync'
-                      : listening ? 'Listening' : 'Idle'
-          mail.classList.toggle('on', !!listening && listening === total && !reconnect)
-          row.querySelector('.address .small').textContent = !h
+          const push = row.querySelector('.badge')
+          if (!h) push.textContent = 'Status unavailable'
+          else if (reconnect) push.textContent = 'Reconnect required'
+          else if (h.failed) push.textContent = h.limited ? 'Rate limited' : 'Check failed'
+          else if (!r.push) push.textContent = 'Checks every 15 min'
+          else push.textContent = active ? 'Push active' : 'Push unavailable'
+          push.classList.toggle('on', !!active && !!r.push && !issue)
+          push.classList.toggle('warning', !!issue)
+          const count = row.querySelector('.count')
+          count.hidden = !h || reconnect || total < 2
+          count.textContent = listening + ' of ' + total + ' listening'
+          row.querySelector('small').textContent = !h
             ? ''
             : !r.push
-              ? 'Checks every 15 minutes'
+              ? h.last
+                ? 'Last check ' + when(h.last)
+                : ''
               : h.notified
-                ? 'Last Gmail push ' + dateTime(h.notified)
-                : 'Awaiting first Gmail push'
-          const idle = issue ? [] : devices.filter((d) => d.synced && !d.listening)
+                ? 'Last push ' + when(h.notified)
+                : issue
+                  ? ''
+                  : 'Waiting for first push'
+
           const status = row.querySelector('.status-copy')
-          const paused = h?.search?.retryAt > Date.now() && !reconnect
-          status.classList.toggle('warning', !!issue || paused)
-          const names = (list) => list.map((d) => d.name).join(', ')
-          const hints = []
-          if (issue) hints.push(issue.message)
-          else {
-            if (!total) hints.push('Add a device below to start receiving mail.')
-            if (pending.length)
-              hints.push('Finish signing in on ' + names(pending) + '.')
-            if (syncing.length)
-              hints.push('Open the Exchange Inbox on ' + names(syncing) + ' to finish syncing.')
-            if (idle.length)
-              hints.push(
-                (total > 1 ? 'Idle devices · ' + names(idle) + '.' : 'Mail isn’t listening right now.') +
-                  ' This can be normal between checks. If alerts stop, check the device.',
-              )
-            if (listening && r.push && !h.notified)
-              hints.push('Waiting for the first Gmail push. Check again after a new message arrives.')
+          const notices = []
+          if (issue) notices.push(issue.message)
+          else if (!total) notices.push('Add a device to receive mail.')
+          if (!reconnect && h?.search?.retryAt > Date.now())
+            notices.push('Search is paused until ' + shortTime(h.search.retryAt) + ' to protect Gmail quota.')
+          status.textContent = notices.join(' ')
+          status.hidden = !notices.length
+          const problem = row.querySelector('.problem')
+          problem.hidden = status.hidden
+          if (!problem.hidden) {
+            // Keep recovery actions ahead of the log, even when it is open.
+            const mailbox = row.querySelector('.mailbox')
+            mailbox.ontoggle = () => {
+              if (mailbox.open) mailbox.querySelector('.body').before(problem)
+              else mailbox.after(problem)
+            }
           }
-          status.textContent = hints.join(' ')
-          if (paused)
-            status.textContent +=
-              ' Search is paused to protect your Gmail quota. Try searching again after ' +
-              clock(h.search.retryAt) +
-              '.'
-          status.hidden = !status.textContent
-          row.querySelector('.troubleshooting').hidden = !idle.length
-          const [activity, manage] = row.querySelectorAll('.group')
-          const info = activity.querySelector('.diag-info')
-          info.textContent = [
-            h?.last && 'Last Gmail check ' + dateTime(h.last),
-            active && 'Push expires ' + dateTime(h.expires),
-            h?.search && 'Last search used about ' + h.search.units + ' Gmail quota units',
-          ]
-            .filter(Boolean)
-            .join(' · ')
+
+          const activity = row.querySelector('.reports')
+          const info = row.querySelector('.manage dl')
+          function fact(label, value) {
+            if (!value) return
+            const dt = document.createElement('dt')
+            const dd = document.createElement('dd')
+            dt.textContent = label
+            dd.textContent = value
+            info.append(dt, dd)
+          }
+          fact('Google project', r.google)
+          fact('Last Gmail check', h?.last && dateTime(h.last))
+          fact('Last push', h?.notified && dateTime(h.notified))
+          fact('Push expires', active && dateTime(h.expires))
+          fact('Last search', h?.search && 'About ' + h.search.units + ' Gmail quota units')
           if (h) {
             const select = document.createElement('select')
             if (devices.length > 1) {
@@ -2226,9 +1900,18 @@
             const recent = activityPanel('Recent activity', h.events, false, devices, select)
             const delivery = activityPanel('Inbox delivery', h.delivery, true, devices, select)
             activity.append(recent, delivery)
+            const [first, second] = activity.querySelectorAll('.switch button')
+            function showReport(inbox) {
+              first.setAttribute('aria-pressed', String(!inbox))
+              second.setAttribute('aria-pressed', String(inbox))
+              recent.hidden = inbox
+              delivery.hidden = !inbox
+              activity.dataset.report = inbox ? a.id : ''
+            }
+            first.onclick = () => showReport(false)
+            second.onclick = () => showReport(true)
+            showReport(showingDelivery.has(a.id))
           } else activity.hidden = true
-          manage.querySelector('p').textContent =
-            'Disconnecting removes this mailbox and its device logins from the relay. Your mail stays in Gmail.'
           function action(label, fn, urgent = false) {
             const button = document.createElement('button')
             button.textContent = label
@@ -2276,7 +1959,6 @@
         $('connection-error').hidden = !reason
         if (location.hash === '#connected' || failed) {
           history.replaceState(null, '', '/')
-          if (!failed) toast('Gmail connected.')
         }
       }
       // A first deployment can resume with just a project ID. Never persist
@@ -2295,15 +1977,8 @@
       const projectId = () => $('project').value.trim()
       const personal = () => $('audience').value === 'personal'
       function progress(step) {
-        const items = [...$('steps').children]
-        $('steps').lastElementChild.lastChild.textContent =
-          profile.google && !profile.push ? 'Check delivery' : 'Check push'
-        $('step-count').textContent = 'Step ' + step + ' of 5 · ' + items[step - 1].textContent.trim()
-        for (const [index, item] of items.entries()) {
-          item.classList.toggle('done', index < step - 1)
-          if (index === step - 1) item.setAttribute('aria-current', 'step')
-          else item.removeAttribute('aria-current')
-        }
+        $('step-count').textContent = 'Step ' + step + ' of 5'
+        $('steps').value = step
       }
       function layout() {
         const accounts = profile.accounts
@@ -2314,10 +1989,8 @@
         const guiding = (!accounts.length || usable) && (!paired || !!watching?.guided)
         const configure = !accounts.length && (!profile.google || editing)
         const authorize = !accounts.length && !configure
-        $('page-title').textContent = guiding ? 'Set up Mail Relay' : 'Mailboxes'
-        $('subtitle').textContent = guiding
-          ? 'Get Gmail push in your preferred mail app.'
-          : 'Mail syncs automatically. Status checked at ' + clock(lastRefresh)
+        $('subtitle').textContent = 'Updated ' + shortTime(lastRefresh)
+        $('refresh').hidden = guiding && !accounts.length
         $('journey').hidden = !guiding
         $('account-tools').hidden = !guiding || !accounts.length
         if (guiding && accounts.some((a) => recovery(a.health, profile.push))) $('account-tools').open = true
@@ -2327,10 +2000,8 @@
         $('configure').hidden = !configure
         $('authorize').hidden = !authorize
         $('edit-google').hidden = !profile.google
-        $('connection-project').textContent =
-          'Project ' +
-          profile.google +
-          (profile.push ? ' is configured for push.' : ' is set to check every 15 minutes.')
+        $('connection-project').hidden = profile.push
+        $('connection-project').textContent = 'Mail will be checked every 15 minutes.'
         $('cancel-config').hidden = !profile.google
         const connectHome = $(authorize ? 'connect-home' : 'project-footer')
         if ($('connect').parentElement !== connectHome) connectHome.append($('connect'))
@@ -2343,7 +2014,8 @@
         for (const row of $('devices').children) row.hidden = row.dataset.login === watching?.user
         $('devices').hidden = !$('devices').querySelector('.device:not([hidden])')
         $('add-device').hidden = entering || !usable || !!watching
-        $('add-device').textContent = adding ? 'Cancel' : '+ Add device'
+        $('add-device').classList.toggle('add', !adding)
+        $('add-device').textContent = adding ? 'Cancel' : 'Add device'
         $('new-device').hidden = !usable || (!entering && !adding)
         $('access-title').textContent =
           guiding && accounts.length
@@ -2353,25 +2025,19 @@
             : 'Devices'
         if (guiding) progress(configure ? 2 : authorize ? 3 : watching?.paired ? 5 : 4)
         showMailboxCheck()
-        $('google-state').textContent = profile.google ? 'Google project · ' + profile.google : ''
       }
       function projectView(step) {
         projectStep = step
         const waiting = step === 'wait'
         const client = step === 'client' || step === 'personal'
         const titles = {
-          choose: 'Choose your Google setup',
+          choose: 'Set up Google Cloud',
           resume: 'Use an existing project',
           wait: 'Run the setup script',
-          client: 'Add your Google web client',
+          client: 'Create a web client',
           personal: 'Create a personal project',
         }
         $('config-title').textContent = titles[step]
-        $('stage-label').textContent = waiting
-          ? 'Google Cloud Shell'
-          : client
-            ? 'Google Auth Platform'
-            : 'Google Cloud'
         $('choose').hidden = step !== 'choose'
         $('project-input').hidden = step !== 'resume' && !(step === 'personal' && $('manual-client').open)
         $('setup-actions').hidden = step === 'personal'
@@ -2382,22 +2048,16 @@
         $('personal-client').hidden = step !== 'personal'
         $('personal-resume').hidden = step !== 'client' || !personal()
         $('personal-resume').textContent = $('secret').value
-          ? 'Your web client details are ready. Save them to continue.'
-          : 'Import the web client JSON you downloaded for this project, or enter its details manually.'
+          ? 'Web client ready to save.'
+          : 'Import the JSON file for this project.'
         $('single-account').hidden = !personal()
         $('multiple-accounts').hidden = personal()
-        $('new-script').textContent = personal() ? 'Set up Personal →' : 'New project →'
+        $('new-script').textContent = personal() ? 'Continue' : 'New project'
         $('existing').hidden = personal()
         $('back-config').hidden = step === 'choose'
         $('project-result').hidden = !deliveryMode
         $('project-result').textContent =
-          deliveryMode === 'push'
-            ? '✓ Signed test event received for ' + projectId()
-            : 'Polling selected · Checks every 15 minutes'
-        $('save-hint').textContent =
-          step === 'personal'
-            ? 'Import your file to prepare the push check, or enter the project ID and client details manually.'
-            : 'Only the project ID and client credentials are saved. The relay encrypts the secret.'
+          deliveryMode === 'push' ? '✓ Push test passed' : 'Polling selected · Checks every 15 minutes'
         $('save-google').textContent =
           step === 'personal' ? 'Prepare push check' : 'Save Google configuration'
         $('auth-id').textContent = projectId()
@@ -2513,7 +2173,7 @@
             $('setup-help').open = true
             return
           }
-          $('probe-note').textContent = 'Waiting for a signed test event…'
+          $('probe-note').textContent = 'Waiting for Google…'
         } catch (e) {
           if (projectRun !== run) return
           $('probe-note').textContent = 'Could not check the project. ' + e.message
@@ -2556,7 +2216,7 @@
           '\nMAIL_RELAY_SETUP\n'
         $('copy-script').textContent = 'Copy for Cloud Shell'
         $('setup-help').open = !!resume && create
-        $('probe-note').textContent = 'Waiting for a signed test event…'
+        $('probe-note').textContent = 'Waiting for Google…'
         projectView('wait')
         if ($('configure').getBoundingClientRect().top < 0) $('configure').scrollIntoView()
         projectTimer = setTimeout(checkProject, 6500)
@@ -2631,7 +2291,6 @@
           editing = false
           resetProject()
           await refresh()
-          toast('Ready to connect Gmail.')
         },
         true,
       )
@@ -2650,11 +2309,14 @@
       function trackDevice(d, guided) {
         stopDeviceCheck()
         adding = false
-        if (d.created && (guided || d.state !== 'Connected')) sessionStorage.setItem('verify', String(d.created))
+        if (d.created && (guided || d.state !== 'Connected'))
+          sessionStorage.setItem('verify', String(d.created))
         else sessionStorage.removeItem('verify')
         watching = { box: d.box, user: d.user, guided, paired: d.state === 'Connected' }
         $('checking-label').textContent = d.name ?? d.label
         $('checking-mailbox').textContent = profile.accounts.find((a) => a.id === d.box)?.email || ''
+        $('alert-note').open = false
+        $('alert-note').hidden = true
         $('check-device').hidden = false
         $('finish-setup').hidden = false
         $('finish-setup').classList.remove('solid')
@@ -2678,13 +2340,13 @@
           const push = profile.push
           const active = h.expires > Date.now()
           const checks = [
-            ['Signed in on this device', h.paired],
-            ['Inbox synced on this device', h.synced],
-            ['This device is listening', h.listening],
+            ['Exchange sign-in', h.paired],
+            ['Inbox synced', h.synced],
+            ['Listening for mail', h.listening],
             ...(push && h.paired
               ? [
-                  ['Gmail watch active for this mailbox', active],
-                  ['Gmail push received by the relay', h.notified],
+                  ['Gmail push enabled', active],
+                  ['Update received from Google', h.notified],
                 ]
               : []),
           ]
@@ -2700,6 +2362,7 @@
           const issue = h.paired ? recovery(h, push) : null
           const ready = checks.every(([, ok]) => ok) && !h.failed && !h.needsAuthorization
           repeat = !(ready || h.expired || issue)
+          $('alert-note').hidden = !h.paired
           $('finish-setup').classList.toggle('solid', ready)
           $('finish-setup').textContent = ready ? 'Done' : 'Close checks'
           $('check-result').textContent = h.needsAuthorization
@@ -2707,19 +2370,19 @@
             : h.expired
               ? 'This unused login expired. Close checks, revoke it and create a new app password.'
               : !h.paired
-                ? 'Waiting for the first Exchange sign-in. Use the app password within 15 minutes. Lost it? Close checks, revoke this login and create another.'
+                ? 'Waiting for Exchange sign-in. Open your Inbox after adding the account.'
                 : issue && !ready
                   ? issue.message +
                     (issue.retry ? ' Close checks to see the retry option for this account.' : '')
                   : !h.synced
                     ? 'Open this Exchange Inbox and pull down once to sync.'
                     : !h.listening
-                      ? 'Mail may pause while syncing. Leave the app running in the background and check that Push is enabled.'
+                      ? 'Mail can pause while syncing. Leave it running in the background.'
                       : !push
-                        ? 'Mail is connected. Gmail is checked every 15 minutes because polling was selected.'
+                        ? 'Connected. Checking Gmail every 15 minutes.'
                         : !h.notified
-                          ? 'Waiting for Gmail. Have a new message arrive in this Inbox, then check again.'
-                          : 'This device is listening. Gmail push is shared across the mailbox. Check this device for an alert on the next new message.'
+                          ? 'Waiting for Gmail. This can take until your next message.'
+                          : 'Push is ready. Check this device for an alert when mail arrives.'
           const updated = current.ready !== ready
           current.ready = ready
           if (newlyPaired || (ready && updated) || issue || (h.expired && !current.expired)) {
