@@ -24,11 +24,7 @@ export type DraftStatus = {
   }
 }
 export type DraftResult =
-  | 'No confirmation'
-  | 'Check Gmail'
-  | 'Invalid draft MIME or sender'
-  | DraftProblem
-  | 'Gmail confirmed'
+  'No confirmation' | 'Check Gmail' | 'Invalid draft MIME or sender' | DraftProblem | 'Gmail confirmed'
 
 // Only describe the structure of a save. No arbitrary field values.
 function format(op: Tag) {

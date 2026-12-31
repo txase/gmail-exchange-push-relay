@@ -60,7 +60,7 @@ export function findTerms(text: string) {
   const word = /(?:(from|to|subject|cc|bcc|before|after):\s*)?(?:"([^"]+)"|([^\s"():*]+))(\*)?(?=\s|$)/iy
   const terms: string[] = []
   let join = false
-  for (let i = 0; i < text.length; ) {
+  for (let i = 0; i < text.length;) {
     if (/\s/.test(text[i])) {
       i++
       continue
