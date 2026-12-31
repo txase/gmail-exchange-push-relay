@@ -60,3 +60,7 @@ The Worker holds the client's long-running Ping while the mailbox object can sle
 | Unsupported | Calendar, contacts, permanent deletion and full Exchange compatibility. |
 
 See [mail behavior and troubleshooting](docs/mail.md) and [local development](docs/development.md).
+
+## License and security
+
+Released under the [MIT License](LICENSE). To report a security problem, follow the [security policy](SECURITY.md).
