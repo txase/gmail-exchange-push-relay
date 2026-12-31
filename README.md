@@ -3,7 +3,7 @@
 **Get Gmail push in the mail app you prefer.** Mail Relay connects Gmail to clients that support Microsoft Exchange ActiveSync. After setup, you can receive, organize and send mail without the Gmail app or a Gmail browser tab. Each Gmail address gets its own Exchange account.
 
 - **Hosting** — Use a Cloudflare account on Workers Free. You can use the included `mail-relay.<your-subdomain>.workers.dev` address. You don't need to buy a domain or change your mail records.
-- **Clients** — Tested with Apple Mail on iPhone. Other clients need manual Exchange ActiveSync setup, Basic authentication over HTTPS and Direct Push (`Ping`). Compatibility varies.
+- **Clients** — Tested with Apple Mail on iPhone. Other clients need manual Exchange ActiveSync setup, Basic authentication over HTTPS and Direct Push (`Ping`). Compatibility varies. [Apple Mail on Mac](https://support.apple.com/guide/deployment/integrate-with-microsoft-exchange-dep158966b23/web) uses a different Exchange protocol. Add Gmail directly through **Internet Accounts → Google** on a Mac.
 - **Privacy** — Experimental software for one owner. You operate the relay and authorize it to read, organize, draft and send mail with Google’s `gmail.modify` permission. Start with a test mailbox and review [what the relay can access](docs/privacy.md).
 
 ## Quick start

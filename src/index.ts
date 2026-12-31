@@ -280,12 +280,20 @@ export class Mailbox extends DurableObject<Env> {
         if (logins.length && index < 0) return []
         return deliveryReport(this.views(client)).map((e) => ({ ...e, device: index + 1 }))
       })
+      // Each login retains 96 entries. Apply the display limit after
+      // filtering so a busy client cannot crowd out a quieter one.
       .sort((a, b) => b.time - a.time)
-      .slice(0, 96)
     const events = (this.kv.get<Entry[]>('events') ?? []).map(({ time, action, note, device }) => {
       // Use a position in this report rather than sharing a device identifier.
-      const index = logins.length > 1 && device ? logins.findIndex((d) => d.device === device) : -1
-      return { time, action, note, ...(index >= 0 && { device: index + 1 }) }
+      // Zero identifies a former login. Never attribute its activity
+      // to the remaining device after a revocation.
+      const index = device ? logins.findIndex((d) => d.device === device) : -1
+      return {
+        time,
+        action,
+        note,
+        ...(device && (logins.length !== 1 || index < 0) && { device: index + 1 }),
+      }
     })
     const search = searchReport(this.kv)
     return json({

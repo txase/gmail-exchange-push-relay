@@ -970,6 +970,10 @@
         font-size: 14px;
         font-weight: 580;
       }
+      .mail-account .status-copy,
+      #check-device h3 {
+        overflow-wrap: anywhere;
+      }
       .mail-account .status-copy {
         margin: 6px 0 18px;
         color: var(--muted);
@@ -1067,6 +1071,14 @@
       }
       .device small {
         font-weight: 400;
+      }
+      .device .badge {
+        margin-left: 4px;
+        vertical-align: middle;
+      }
+      .device-filter {
+        width: 100%;
+        margin-top: 12px;
       }
       #devices button {
         font-size: 13px;
@@ -1535,7 +1547,14 @@
             </div>
             <div id="new-device">
               <p id="gmail-ready" class="small" role="status" hidden></p>
-              <p id="device-help"></p>
+              <p id="device-help">
+                Use a new login for each device and mailbox. The password appears once. Sign in within 15 minutes.
+              </p>
+              <p class="small">
+                Requires Exchange ActiveSync, supported by Mail on iPhone and iPad. For Apple Mail on Mac,
+                use System Settings → Internet Accounts → Add Account → Google. The Mac connects directly to Gmail
+                and won’t appear here.
+              </p>
               <form id="issue" class="rowform">
                 <label>Mailbox<select id="box"></select></label>
                 <label
@@ -1560,8 +1579,8 @@
                 <ul id="milestones"></ul>
                 <p id="check-result" role="status"></p>
                 <p class="small" id="alert-note">
-                  On iPhone, open Settings → Apps → Mail → Notifications → Customize Notifications. Select
-                  this account and enable Alerts. Only your phone can confirm the alert appeared.
+                  On iPhone or iPad, open Settings → Apps → Mail → Notifications → Customize Notifications. Select
+                  this account and enable Alerts. Check each device for alerts separately.
                 </p>
                 <button type="button" id="finish-setup" hidden>Done</button>
               </section>
@@ -1576,7 +1595,8 @@
         <button class="bare" id="close" aria-label="Close">✕</button>
       </div>
       <p id="login-help">
-        Choose Add device to create an app password. Use a separate login for each mailbox and device.
+        Choose Add device for each mailbox and device. Apple Mail on Mac doesn’t use ActiveSync.
+        Add the account through Google in Internet Accounts on your Mac instead.
       </p>
       <div id="login-values" hidden>
         <div class="spread">
@@ -1602,7 +1622,7 @@
       </dl>
       <ol>
         <li>
-          Choose Exchange ActiveSync in your mail app. On iPhone, open
+          Choose Exchange ActiveSync in your mail app. On iPhone or iPad, open
           <b>Settings → Apps → Mail → Mail Accounts → Add Account → Microsoft Exchange</b>.
         </li>
         <li>
@@ -1795,8 +1815,6 @@
           r.accounts.find((a) => a.id === current && !a.health?.needsAuthorization) ??
           r.accounts.find((a) => !a.health?.needsAuthorization)
         if (choice) $('box').value = choice.id
-        $('device-help').textContent =
-          'Create a separate Exchange login for each device and mailbox. The password appears once. Sign in within 15 minutes.'
         $('devices').replaceChildren()
         for (const d of r.devices) {
           const row = document.createElement('div'),
@@ -1804,25 +1822,26 @@
             small = document.createElement('small'),
             button = document.createElement('button')
           row.className = 'device'
-          description.textContent = d.label
+          row.dataset.login = d.user
+          description.textContent = d.name
           const account = r.accounts.find((a) => a.id === d.box)
           const h = account?.health?.devices.find((x) => x.user === d.user)
-          const status = account?.health?.needsAuthorization
-            ? 'Reconnect Gmail'
-            : !h
-              ? d.state
-              : !h.synced
-                ? 'Waiting for Inbox sync'
-                : h.listening
-                  ? 'Listening'
-                  : 'Idle'
-          small.textContent = [account?.email, status, h?.lastSync && 'Last sync ' + dateTime(h.lastSync)]
+          let status = d.state
+          if (account?.health?.needsAuthorization && d.state !== 'Expired') status = 'Reconnect Gmail'
+          else if (h) status = !h.synced ? 'Waiting for Inbox sync' : h.listening ? 'Listening' : 'Idle'
+          else if (d.state === 'Connected') status = 'Status unavailable'
+          const badge = document.createElement('span')
+          badge.className = status === 'Listening' ? 'badge on' : 'badge'
+          badge.textContent = status
+          description.append(' ', badge)
+          small.textContent = [account?.email, h?.lastSync && 'Last sync ' + dateTime(h.lastSync)]
             .filter(Boolean)
             .join(' · ')
           description.append(small)
           button.textContent = 'Revoke'
           button.onclick = async () => {
-            if (!confirm('Disconnect ' + d.label + ' (' + d.user + ') from this mailbox?')) return
+            const login = d.label + ' (' + d.user + ')'
+            if (!confirm('Revoke ' + login + ' for ' + account.email + '? Other logins will keep working.')) return
             try {
               await owner('revoke', { user: d.user })
               if (watching?.user === d.user) stopDeviceCheck()
@@ -1840,7 +1859,7 @@
             (!h?.synced || !h.listening || (r.push && !account.health.notified))
           ) {
             const check = document.createElement('button')
-            check.textContent = d.state === 'Connected' ? 'Check push' : 'Check setup'
+            check.textContent = h?.synced ? 'Check push' : 'Check setup'
             check.onclick = () => {
               trackDevice(d, !r.devices.some((x) => x.state === 'Connected'))
               $('check-device').scrollIntoView({ block: 'nearest' })
@@ -1882,7 +1901,7 @@
       }
       const dateTime = (t) =>
         new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-      function activityPanel(title, events, delivery, devices) {
+      function activityPanel(title, events, delivery, devices, select) {
         const details = document.createElement('details')
         details.className = delivery ? 'delivery' : 'activity'
         details.innerHTML =
@@ -1890,32 +1909,45 @@
         details.querySelector('summary').textContent = title
         details.querySelector('p').textContent = delivery
           ? 'Up to 24 hours of Inbox activity. A returned sync key shows that Mail processed a reply. Only the device can confirm an alert.'
-          : 'Newest first. Copied reports omit addresses, device names and message contents.'
+          : 'Newest first. Copied reports omit addresses, device names and message contents.' +
+            (devices.length > 1 ? ' Shared Gmail events appear for every device.' : '')
         const list = details.querySelector('.log')
         const copy = details.querySelector('button')
         const manual = details.querySelector('textarea')
         manual.setAttribute('aria-label', title + ' for manual copy')
         copy.textContent = delivery ? 'Copy delivery history' : 'Copy recent activity'
-        copy.disabled = !events.length
-        if (!events.length) list.textContent = 'No events yet.'
-        const lines = ['Mail Relay · ' + title]
-        for (const { time, action, note, device } of events) {
-          const tag = device && devices.length > 1 ? ' · Device ' + device : ''
-          const login = devices[device - 1]
-          const label = tag && login && profile.devices.find((d) => d.user === login.user)?.label
-          entry(list, action + (label ? ' · ' + label : tag), note, time, 'pulse', false)
-          lines.push(
-            new Date(time).toLocaleString() +
-              '.' +
-              String(time % 1000).padStart(3, '0') +
-              ' · ' +
-              action +
-              tag +
-              ' · ' +
-              note,
-          )
+        function render() {
+          const selected = select.selectedIndex
+          const visible = events
+            .filter((e) => selected <= 0 || e.device === undefined || e.device === selected)
+            .slice(0, 96)
+          list.replaceChildren()
+          manual.hidden = true
+          manual.value = ''
+          copy.disabled = !visible.length
+          if (!visible.length) list.textContent = 'No events yet.'
+          const lines = ['Mail Relay · ' + title]
+          for (const { time, action, note, device } of visible) {
+            const tag = device === 0
+              ? ' · Former device'
+              : device && devices.length > 1 ? ' · Device ' + device : ''
+            const label = tag && devices[device - 1]?.name
+            entry(list, action + (label ? ' · ' + label : tag), note, time, 'pulse', false)
+            lines.push(
+              new Date(time).toLocaleString() +
+                '.' +
+                String(time % 1000).padStart(3, '0') +
+                ' · ' +
+                action +
+                tag +
+                ' · ' +
+                note,
+            )
+          }
+          copy.onclick = () => copyReport(title, lines.join('\n'), manual)
         }
-        copy.onclick = () => copyReport(title, lines.join('\n'), manual)
+        select.addEventListener('change', render)
+        render()
         return details
       }
       function showMailboxCheck() {
@@ -1948,10 +1980,19 @@
           }),
         )
         if (id !== refreshId) return
+        // Disambiguate equal names within a mailbox. The login stays
+        // private to the dashboard and is never included in reports.
+        next.devices = next.devices.map((d) => {
+          const duplicate = next.devices.some((x) => x.box === d.box && x.user !== d.user && x.label === d.label)
+          return { ...d, name: duplicate ? d.label + ' (' + d.user + ')' : d.label }
+        })
         profile = next
         lastRefresh = Date.now()
-        if (watching && !next.devices.some((d) => d.user === watching.user && d.box === watching.box))
-          stopDeviceCheck()
+        if (watching) {
+          const current = next.devices.find((d) => d.user === watching.user && d.box === watching.box)
+          if (current) $('checking-label').textContent = current.name
+          else stopDeviceCheck()
+        }
         showDevices(next)
         showGoogle(next)
         $('login').hidden = true
@@ -1969,7 +2010,8 @@
           const pending =
             real.find((d) => d.created === when) ??
             (!$('journey').hidden && real.find((d) => d.state === 'Waiting for setup'))
-          if (pending) trackDevice(pending, true)
+          if (pending)
+            trackDevice(pending, !real.some((d) => d.user !== pending.user && d.state === 'Connected'))
           else sessionStorage.removeItem('verify')
         } else if (watching && !watching.busy) checkDevice()
       }
@@ -2054,6 +2096,9 @@
         }
         $('connect').textContent = r.accounts.length ? 'Add Gmail account' : 'Connect Gmail'
         $('connect').className = r.accounts.length ? '' : 'solid'
+        const filters = new Map(
+          [...$('accounts').querySelectorAll('.device-filter')].map((x) => [x.dataset.box, x.value]),
+        )
         const expanded = new Set(
           [...$('accounts').querySelectorAll('details[open]')].map((x) => x.dataset.key),
         )
@@ -2064,7 +2109,7 @@
           row.className = 'mail-account card'
           row.innerHTML = `
           <div class="address"><span class="icon"><svg><use href="#mail"/></svg></span><div><strong></strong><div class="small"></div></div></div>
-          <div class="mail-links"><div>Gmail push <span class="badge"></span></div><div>Mail app <span class="badge"></span></div></div>
+          <div class="mail-links"><div>Gmail push <span class="badge"></span></div><div>Devices <span class="badge"></span></div></div>
           <p role="status" class="status-copy"></p>
           <div class="remedy" hidden></div>
           <details class="troubleshooting" hidden>
@@ -2072,7 +2117,7 @@
             <ol>
               <li>Check the device’s network connection and open the Exchange Inbox once.</li>
               <li>Enable Push for the account if your mail app offers it. Leave the app running in the background.</li>
-              <li>On iPhone, open Settings → Apps → Mail → Notifications → Customize Notifications. Enable Alerts for this account.</li>
+              <li>On iPhone or iPad, open Settings → Apps → Mail → Notifications → Customize Notifications. Enable Alerts for this account.</li>
               <li>Use Check push under Devices to see whether the app is listening again.</li>
             </ol>
           </details>
@@ -2080,11 +2125,19 @@
           <details class="group"><summary><svg><use href="#settings"/></svg>Manage account</summary><p class="small"></p><div class="mail-actions"></div></details>
           `
           row.querySelector('strong').textContent = a.email
-          const devices = h?.devices ?? []
+          const devices = (h?.devices ?? []).map((d) => ({
+            ...d,
+            name: r.devices.find((x) => x.box === a.id && x.user === d.user)?.name || 'New device',
+          }))
+          const pending = r.devices.filter(
+            (d) => d.box === a.id && d.state === 'Waiting for setup' && !devices.some((x) => x.user === d.user),
+          )
+          const total = devices.length + pending.length
+          const syncing = devices.filter((d) => !d.synced)
           const active = h && h.expires > Date.now()
           const issue = recovery(h, r.push)
           const reconnect = issue?.reconnect
-          const listening = devices.filter((d) => d.listening).length
+          const listening = devices.filter((d) => d.synced && d.listening).length
           const [push, mail] = row.querySelectorAll('.badge')
           push.textContent = !h
             ? 'Unknown'
@@ -2104,48 +2157,52 @@
             ? 'Unknown'
             : reconnect
               ? 'Paused'
-              : !devices.length
-                ? 'No device'
-                : listening
-                  ? devices.length === 1
-                    ? 'Listening'
-                    : listening + ' of ' + devices.length + ' listening'
-                  : devices.some((d) => d.synced)
-                    ? 'Idle'
-                    : 'Waiting for sync'
-          mail.classList.toggle('on', !!listening && !reconnect)
-          const latest = Math.max(0, ...devices.map((d) => d.lastSync || 0))
-          row.querySelector('.address .small').textContent = [
-            latest ? 'Last sync ' + dateTime(latest) : 'No sync yet',
-            r.push
-              ? h?.notified
+              : total > 1
+                ? listening + ' of ' + total + ' listening'
+                : !total
+                  ? 'No device'
+                  : pending.length
+                    ? 'Waiting for sign-in'
+                    : syncing.length
+                      ? 'Waiting for sync'
+                      : listening ? 'Listening' : 'Idle'
+          mail.classList.toggle('on', !!listening && listening === total && !reconnect)
+          row.querySelector('.address .small').textContent = !h
+            ? ''
+            : !r.push
+              ? 'Checks every 15 minutes'
+              : h.notified
                 ? 'Last Gmail push ' + dateTime(h.notified)
                 : 'Awaiting first Gmail push'
-              : 'Checks every 15 minutes',
-          ].join(' · ')
-          const idle = !issue && devices.some((d) => d.synced && !d.listening)
+          const idle = issue ? [] : devices.filter((d) => d.synced && !d.listening)
           const status = row.querySelector('.status-copy')
           const paused = h?.search?.retryAt > Date.now() && !reconnect
           status.classList.toggle('warning', !!issue || paused)
-          status.textContent =
-            issue?.message ||
-            (!devices.length
-              ? 'Add a device below to start receiving mail.'
-              : !latest
-                ? 'Open the Exchange Inbox to finish syncing.'
-                : idle
-                  ? (devices.length > 1 ? 'A device is idle.' : 'Mail isn’t listening right now.') +
-                    ' This can be normal between checks. If alerts stop, check the device.'
-                  : r.push && !h.notified
-                    ? 'Waiting for the first Gmail push. Check again after a new message arrives.'
-                    : '')
+          const names = (list) => list.map((d) => d.name).join(', ')
+          const hints = []
+          if (issue) hints.push(issue.message)
+          else {
+            if (!total) hints.push('Add a device below to start receiving mail.')
+            if (pending.length)
+              hints.push('Finish signing in on ' + names(pending) + '.')
+            if (syncing.length)
+              hints.push('Open the Exchange Inbox on ' + names(syncing) + ' to finish syncing.')
+            if (idle.length)
+              hints.push(
+                (total > 1 ? 'Idle devices · ' + names(idle) + '.' : 'Mail isn’t listening right now.') +
+                  ' This can be normal between checks. If alerts stop, check the device.',
+              )
+            if (listening && r.push && !h.notified)
+              hints.push('Waiting for the first Gmail push. Check again after a new message arrives.')
+          }
+          status.textContent = hints.join(' ')
           if (paused)
             status.textContent +=
               ' Search is paused to protect your Gmail quota. Try searching again after ' +
               clock(h.search.retryAt) +
               '.'
           status.hidden = !status.textContent
-          row.querySelector('.troubleshooting').hidden = !idle
+          row.querySelector('.troubleshooting').hidden = !idle.length
           const [activity, manage] = row.querySelectorAll('.group')
           const info = activity.querySelector('.diag-info')
           info.textContent = [
@@ -2156,10 +2213,19 @@
             .filter(Boolean)
             .join(' · ')
           if (h) {
-            activity.append(
-              activityPanel('Recent activity', h.events, false, devices),
-              activityPanel('Inbox delivery', h.delivery, true, devices),
-            )
+            const select = document.createElement('select')
+            if (devices.length > 1) {
+              select.className = 'device-filter'
+              select.dataset.box = a.id
+              select.setAttribute('aria-label', 'Filter activity by device')
+              select.add(new Option('All devices', ''))
+              for (const d of devices) select.add(new Option(d.name, d.user))
+              if (devices.some((d) => d.user === filters.get(a.id))) select.value = filters.get(a.id)
+              activity.append(select)
+            }
+            const recent = activityPanel('Recent activity', h.events, false, devices, select)
+            const delivery = activityPanel('Inbox delivery', h.delivery, true, devices, select)
+            activity.append(recent, delivery)
           } else activity.hidden = true
           manage.querySelector('p').textContent =
             'Disconnecting removes this mailbox and its device logins from the relay. Your mail stays in Gmail.'
@@ -2274,7 +2340,8 @@
         const accessHome = $(guiding && accounts.length ? 'device-step' : 'device-home')
         if ($('access').parentElement !== accessHome) accessHome.append($('access'))
         const entering = guiding && accounts.length && !watching && !pending
-        $('devices').hidden = !!watching
+        for (const row of $('devices').children) row.hidden = row.dataset.login === watching?.user
+        $('devices').hidden = !$('devices').querySelector('.device:not([hidden])')
         $('add-device').hidden = entering || !usable || !!watching
         $('add-device').textContent = adding ? 'Cancel' : '+ Add device'
         $('new-device').hidden = !usable || (!entering && !adding)
@@ -2582,9 +2649,11 @@
       }
       function trackDevice(d, guided) {
         stopDeviceCheck()
-        if (guided && d.created) sessionStorage.setItem('verify', String(d.created))
+        adding = false
+        if (d.created && (guided || d.state !== 'Connected')) sessionStorage.setItem('verify', String(d.created))
+        else sessionStorage.removeItem('verify')
         watching = { box: d.box, user: d.user, guided, paired: d.state === 'Connected' }
-        $('checking-label').textContent = d.label
+        $('checking-label').textContent = d.name ?? d.label
         $('checking-mailbox').textContent = profile.accounts.find((a) => a.id === d.box)?.email || ''
         $('check-device').hidden = false
         $('finish-setup').hidden = false
@@ -2609,15 +2678,15 @@
           const push = profile.push
           const active = h.expires > Date.now()
           const checks = [
-            ['Exchange login', h.paired],
+            ['Signed in on this device', h.paired],
             ['Inbox synced on this device', h.synced],
+            ['This device is listening', h.listening],
             ...(push && h.paired
               ? [
-                  ['Gmail watch active', active],
-                  ['Gmail push received', h.notified],
+                  ['Gmail watch active for this mailbox', active],
+                  ['Gmail push received by the relay', h.notified],
                 ]
               : []),
-            ['Mail listening for changes', h.listening],
           ]
           $('milestones').replaceChildren(
             ...checks.map(([label, complete]) => {
@@ -2650,8 +2719,10 @@
                         ? 'Mail is connected. Gmail is checked every 15 minutes because polling was selected.'
                         : !h.notified
                           ? 'Waiting for Gmail. Have a new message arrive in this Inbox, then check again.'
-                          : 'Gmail push reached this relay and Mail is listening. Lock your phone and check for an alert on the next new message.'
-          if (newlyPaired || issue || (h.expired && !current.expired)) {
+                          : 'This device is listening. Gmail push is shared across the mailbox. Check this device for an alert on the next new message.'
+          const updated = current.ready !== ready
+          current.ready = ready
+          if (newlyPaired || (ready && updated) || issue || (h.expired && !current.expired)) {
             current.expired = !!h.expired
             await refresh()
           }

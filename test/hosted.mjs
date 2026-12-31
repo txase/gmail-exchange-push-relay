@@ -9,7 +9,7 @@ import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { chromium } from 'playwright-core'
 import { generateKeyPair, exportJWK, SignJWT } from 'jose'
 import { A, P, F } from '../src/mail.ts'
-import { encode, decode, sub, get, wbxml } from '../src/codec.ts'
+import { encode, decode, sub, get, all, wbxml } from '../src/codec.ts'
 import { deployment, productionOrigin } from '../scripts/deployment.mjs'
 
 const config = deployment(JSON.parse(readFileSync('wrangler.jsonc')), 'test-account', null, 'a'.repeat(32))
@@ -34,7 +34,8 @@ const script = (
     define: config.define,
   })
 ).outputFiles[0].text
-let watched = false,
+let arrived = false,
+  watched = false,
   inboxStatus = 200
 const relay = new Miniflare(
   convertV4MiniflareOptions({
@@ -78,7 +79,24 @@ const relay = new Miniflare(
         watched = true
         return Response.json({ expiration: String(Date.now() + 86400000) })
       }
-      if (url.pathname.endsWith('/messages')) return Response.json({ messages: [] }, { status: inboxStatus })
+      if (url.pathname.endsWith('/messages'))
+        return Response.json(
+          { messages: arrived ? [{ id: 'fresh', threadId: 'thread' }] : [] },
+          { status: inboxStatus },
+        )
+      if (arrived && url.pathname.endsWith('/messages/fresh'))
+        return Response.json({
+          id: 'fresh',
+          threadId: 'thread',
+          labelIds: ['INBOX', 'UNREAD'],
+          internalDate: String(Date.now()),
+          sizeEstimate: 100,
+          payload: {
+            mimeType: 'text/plain',
+            headers: [{ name: 'Subject', value: 'Shared delivery' }],
+            body: { size: 2, data: 'SGk' },
+          },
+        })
       throw Error('Unexpected Google request')
     },
   }),
@@ -261,9 +279,10 @@ try {
     body: JSON.stringify({ box: 'wrong-mailbox', user }),
   })
   assert.equal(mismatch.status, 404)
-  const eas = (request) =>
+  const phone = { user, password, id: 'TEST1', key: '0' }
+  const eas = (request, { user, password, id } = phone) =>
     relay.dispatchFetch(
-      origin + '/Microsoft-Server-ActiveSync?DeviceId=TEST1&User=' + user + '&Cmd=' + request.name,
+      origin + '/Microsoft-Server-ActiveSync?DeviceId=' + id + '&User=' + user + '&Cmd=' + request.name,
       {
         method: 'POST',
         headers: {
@@ -273,34 +292,56 @@ try {
         body: encode(request),
       },
     )
-  const folders = await eas(F('FolderSync', F('SyncKey', 0)))
-  assert.equal(folders.status, 200)
-  assert.equal(get(decode(new Uint8Array(await folders.arrayBuffer())), 'Status'), '1')
-  let syncKey = '0'
-  for (let i = 0; i < 2; i++) {
+  async function sync(client) {
     const r = await eas(
       A(
         'Sync',
         A(
           'Collections',
-          A('Collection', A('SyncKey', syncKey), A('CollectionId', '2'), i ? A('GetChanges', 1) : undefined),
+          A(
+            'Collection',
+            A('SyncKey', client.key),
+            A('CollectionId', '2'),
+            client.key !== '0' ? A('GetChanges', 1) : undefined,
+          ),
         ),
       ),
+      client,
     )
     assert.equal(r.status, 200)
-    syncKey = get(
-      sub(sub(decode(new Uint8Array(await r.arrayBuffer())), 'Collections'), 'Collection'),
-      'SyncKey',
-    )
+    const collection = sub(sub(decode(new Uint8Array(await r.arrayBuffer())), 'Collections'), 'Collection')
+    assert.equal(get(collection, 'Status'), '1')
+    client.key = get(collection, 'SyncKey')
+    return all(sub(collection, 'Commands'), 'Add')
   }
+  async function pair(client) {
+    const folders = await eas(F('FolderSync', F('SyncKey', 0)), client)
+    assert.equal(folders.status, 200)
+    assert.equal(get(decode(new Uint8Array(await folders.arrayBuffer())), 'Status'), '1')
+    await sync(client)
+    await sync(client)
+  }
+  function listen(client) {
+    const ping = eas(
+      P('Ping', P('HeartbeatInterval', 120), P('Folders', P('Folder', P('Id', '2'), P('Class', 'Email')))),
+      client,
+    )
+    // Teardown closes any outstanding Pings after a failed assertion.
+    void ping.catch(() => {})
+    return ping
+  }
+  async function waitForListener(client) {
+    for (let i = 0; i < 20; i++) {
+      if ((await owner('device-status', { box, user: client.user })).listening) return
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    assert.fail('No open listener for ' + client.id)
+  }
+  await pair(phone)
   const paired = await check()
   assert(paired.paired && paired.synced && !paired.listening && !paired.notified)
-  const ping = eas(
-    P('Ping', P('HeartbeatInterval', 120), P('Folders', P('Folder', P('Id', '2'), P('Class', 'Email')))),
-  )
-  for (let i = 0; i < 15 && !(await check()).listening; i++)
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  assert((await check()).listening)
+  const ping = listen(phone)
+  await waitForListener(phone)
   await page.click('#check-now')
   await page.waitForFunction(() =>
     document.querySelector('#check-result').textContent.includes('Waiting for Gmail'),
@@ -317,22 +358,9 @@ try {
   assert.equal(await push(origin + '/push/gmail'), 204)
   assert((await check()).notified)
   assert.equal(get(decode(new Uint8Array(await (await ping).arrayBuffer())), 'Status'), '2')
-  const syncAgain = await eas(
-    A(
-      'Sync',
-      A('Collections', A('Collection', A('SyncKey', syncKey), A('CollectionId', '2'), A('GetChanges', 1))),
-    ),
-  )
-  assert.equal(syncAgain.status, 200)
-  const nextPing = eas(
-    P('Ping', P('HeartbeatInterval', 120), P('Folders', P('Folder', P('Id', '2'), P('Class', 'Email')))),
-  )
-  // The local server closes outstanding Pings on teardown. Surface an
-  // earlier failed assertion without an unrelated unhandled rejection.
-  void nextPing.catch(() => {})
-  for (let i = 0; i < 20 && !(await check()).listening; i++)
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  assert((await check()).listening)
+  await sync(phone)
+  const nextPing = listen(phone)
+  await waitForListener(phone)
   await page.click('#check-now')
   await page.waitForFunction(() => document.querySelector('#finish-setup').textContent === 'Done')
   await page.click('#finish-setup')
@@ -344,15 +372,17 @@ try {
   await page.getByText('Activity', { exact: true }).click()
   await page.getByText('Recent activity', { exact: true }).click()
   assert(await page.isVisible('.activity button'))
-  await page.evaluate(() =>
-    Object.defineProperty(navigator, 'clipboard', {
-      value: {
-        writeText: async (value) => {
-          window.report = value
+  const captureClipboard = () =>
+    page.evaluate(() =>
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: async (value) => {
+            window.report = value
+          },
         },
-      },
-    }),
-  )
+      }),
+    )
+  await captureClipboard()
   await page.click('.activity button')
   const report = await page.evaluate(() => window.report)
   assert(report.startsWith('Mail Relay · Recent activity'))
@@ -448,6 +478,122 @@ try {
   console.log(
     'PASS recovery actions for idle, expired, limited and unavailable accounts, retry failure and success',
   )
+  // One Gmail grant and watch, two logins and independent Inbox cursors.
+  await sync(phone)
+  const first = listen(phone)
+  await waitForListener(phone)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.click('#add-device')
+  assert.match(await page.textContent('#new-device'), /Apple Mail on Mac/)
+  await page.fill('#device', 'Tablet')
+  await page.click('#issue button')
+  await page.waitForSelector('#password')
+  const tablet = {
+    user: await page.textContent('#user'),
+    password: await page.textContent('#password'),
+    id: 'TEST2',
+    key: '0',
+  }
+  assert.notEqual(tablet.user, user)
+  await page.click('#close')
+  await page.reload()
+  await page.waitForSelector('#check-device')
+  assert(await page.isHidden('#journey'))
+  assert.equal(await page.textContent('#checking-label'), 'Tablet')
+  assert.equal(await page.textContent('#password'), '')
+  assert.match(await page.innerText('#devices'), /Mail on iPhone.*Listening/)
+  assert.match(await warning.textContent(), /signing in on Tablet/)
+  const count = page.locator('.mail-links .badge').last()
+  assert.equal(await count.textContent(), '1 of 2 listening')
+  assert(!(await count.evaluate((el) => el.classList.contains('on'))))
+  assert.equal((await eas(F('FolderSync', F('SyncKey', 0)), { ...phone, id: tablet.id })).status, 401)
+  await pair(tablet)
+  await page.click('#check-now')
+  await page.waitForFunction(() =>
+    document.querySelector('.status-copy').textContent.includes('Idle devices'),
+  )
+  assert.match(await warning.textContent(), /Tablet/)
+  const second = listen(tablet)
+  await waitForListener(tablet)
+  assert((await check()).listening)
+  await page.click('#check-now')
+  await page.waitForFunction(() => document.querySelector('#finish-setup').textContent === 'Done')
+  await page.click('#finish-setup')
+  await page.getByText('2 of 2 listening', { exact: true }).waitFor()
+  await page.waitForSelector('#add-device')
+  assert.equal(await page.locator('#devices .badge.on').count(), 2)
+  assert(await page.isHidden('.status-copy'))
+  arrived = true
+  assert.equal(await push(endpoint, { emailAddress, historyId: 5 }), 204)
+  for (const request of [first, second])
+    assert.equal(get(decode(new Uint8Array(await (await request).arrayBuffer())), 'Status'), '2')
+  for (const client of [phone, tablet]) {
+    const additions = await sync(client)
+    assert.equal(additions.length, 1)
+    const data = sub(additions[0], 'ApplicationData')
+    assert.equal(get(data, 'Subject'), 'Shared delivery')
+    assert.equal(get(data, 'Read'), '0')
+    assert.equal((await sync(client)).length, 0)
+  }
+  await page.click('#refresh')
+  await page.getByText('0 of 2 listening', { exact: true }).waitFor()
+  await page.getByText('Activity', { exact: true }).click()
+  await page.getByText('Inbox delivery', { exact: true }).click()
+  const delivery = page.locator('.delivery .log')
+  assert.match(await delivery.textContent(), /Mail on iPhone/)
+  assert.match(await delivery.textContent(), /Tablet/)
+  await page.selectOption('.device-filter', { label: 'Tablet' })
+  assert.match(await delivery.textContent(), /Tablet/)
+  assert.doesNotMatch(await delivery.textContent(), /Mail on iPhone/)
+  await page.getByText('Recent activity', { exact: true }).click()
+  assert.doesNotMatch(await page.textContent('.activity .log'), /Mail on iPhone/)
+  assert.match(await page.textContent('.activity .log'), /Tablet/)
+  assert.match(await page.textContent('.activity .log'), /Google push/)
+  await captureClipboard()
+  await page.click('.delivery button')
+  const copied = await page.evaluate(() => window.report)
+  assert.match(copied, /Device 2.*1 added · 1 unread/)
+  assert(
+    !['Device 1', 'Tablet', tablet.user, tablet.password, emailAddress, 'Shared delivery'].some((x) =>
+      copied.includes(x),
+    ),
+  )
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+  // The combined list is bounded, but the selected history should
+  // still include a quieter client's earlier events.
+  const history = await owner('health', { box })
+  const noisy = history.delivery.find((e) => e.device === 1)
+  overrideHealth = {
+    ...history,
+    delivery: [...Array(96).fill(noisy), ...history.delivery.filter((e) => e.device === 2)],
+  }
+  await page.selectOption('.device-filter', { label: 'All devices' })
+  await page.click('#refresh')
+  await page.waitForSelector('#refresh:enabled')
+  assert.equal(await delivery.locator('.item').count(), 96)
+  assert.doesNotMatch(await delivery.textContent(), /Tablet/)
+  await page.selectOption('.device-filter', { label: 'Tablet' })
+  assert.match(await delivery.textContent(), /Tablet/)
+  overrideHealth = undefined
+  listen(phone)
+  await waitForListener(phone)
+  await page.click('#refresh')
+  await page.getByText('1 of 2 listening', { exact: true }).waitFor()
+  assert.equal(await page.inputValue('.device-filter'), tablet.user)
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.locator('.device').filter({ hasText: 'Tablet' }).getByText('Revoke').click()
+  await page.waitForSelector('.device-filter', { state: 'detached' })
+  assert.equal(await count.textContent(), 'Listening')
+  assert.equal(await page.locator('.device').count(), 1)
+  assert((await check()).listening)
+  assert.equal((await eas(F('FolderSync', F('SyncKey', 0)), tablet)).status, 401)
+  assert.match(await page.textContent('.activity .log'), /Former device/)
+  assert.doesNotMatch(await delivery.textContent(), /Tablet/)
+  assert.equal(
+    await page.locator('.delivery .log .item').filter({ hasText: '1 added · 1 unread' }).count(),
+    1,
+  )
+  console.log('PASS two independent listeners, shared delivery, setup, history filters and scoped revocation')
   page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: 'Revoke', exact: true }).click()
   await page.waitForSelector('#issue', { state: 'visible' })

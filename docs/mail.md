@@ -1,14 +1,17 @@
 # Using the relay
 
-Connect Gmail once, then use **Devices → Add device** for each mail app and address. Each login has its own sync history. Gmail authorization, push delivery and search quota are shared within the mailbox.
+Connect Gmail once, then use **Devices → Add device** for each mail app and address. Use a new username and app password on each device, even for the same address. The first sign-in binds the login to the client’s ActiveSync device ID.
+
+Each device syncs and listens for changes independently. A single Gmail watch supplies updates to all of them. Each device can alert you about the same message. Reading or moving a message changes it in Gmail and syncs to the other devices. Search quota is shared within the mailbox.
 
 ## Checking delivery
 
 Mail syncs automatically. **Refresh** only updates the status on the dashboard. You can close the dashboard and still receive mail.
 
 - **Gmail push** shows whether Google accepted the watch. The last push may have been a read, label or draft change.
-- **Mail app** shows how many devices are waiting for Inbox changes. An idle device can be offline or between requests. If alerts stop, expand **View troubleshooting steps** or select **Check push** beside the idle device.
-- **Activity → Inbox delivery** traces the last day of Inbox events, up to 96 entries. A Ping asks Mail to sync. An unread Add means the relay sent a message. A returned sync key indicates the client used the response. Only the phone knows whether it displayed an alert.
+- **Devices** counts Inbox listeners, including pending logins in the total until they expire. Find each device’s last sync and current state in the device list. An idle device can be offline or between requests. If alerts stop, expand **View troubleshooting steps** or select **Check push** beside the idle device.
+- **Activity** lets you filter both reports by device when two or more logins have signed in. Recent activity includes shared Gmail events in each view.
+- **Activity → Inbox delivery** traces the last day of Inbox events, up to 96 entries for the selected device or 96 across all devices. A Ping asks Mail to sync. An unread Add means the relay sent a message. A returned sync key indicates the client used the response. Check each device to confirm that it displayed an alert.
 - **Activity → Recent activity** shows up to 50 recent operations and failures. The copy buttons omit account addresses, device names, message content and Google identifiers. Review reports before sharing them.
 - **Manage account** lets you disconnect the mailbox and remove its device logins.
 
