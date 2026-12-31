@@ -33,6 +33,38 @@ function keyed(key: string, value: string) {
   return createHmac('sha256', key).update(value).digest()
 }
 
+// A Worker secret never keys a second purpose directly. Each additional
+// use gets its own key, which reveals nothing about the secret or its siblings.
+export function subkey(secret: string, purpose: string) {
+  if (!secret || secret.length < 40) throw Error('Key unavailable')
+  return createHmac('sha256', secret)
+    .update('relay/subkey/1/' + purpose)
+    .digest()
+}
+
+// A pending passkey challenge lives only in the browser, as a cookie the
+// relay authenticates on return. Asking for a challenge therefore stores
+// nothing. The tag covers what the relay would otherwise have to remember:
+// the site, whether a passkey is being created or used, and the deadline.
+export type Challenge = { value: string; until: number; join: boolean }
+export const challengeSeconds = 180
+function challengeTag(secret: string, origin: string, c: Challenge) {
+  return createHmac('sha256', subkey(secret, 'owner-challenge'))
+    .update(JSON.stringify(['owner-challenge/1', origin, c.join, c.until, c.value]))
+    .digest('base64url')
+}
+export function signChallenge(secret: string, origin: string, value: string, join: boolean) {
+  const c = { value, join, until: Date.now() + challengeSeconds * 1000 }
+  return [value, c.until, join ? 'j' : 'a', challengeTag(secret, origin, c)].join('.')
+}
+export function readChallenge(secret: string, origin: string, token: string): Challenge | undefined {
+  const parts = /^([\w-]{22,128})\.(\d{13})\.([ja])\.([\w-]{43})$/.exec(token)
+  if (!parts) return
+  const c = { value: parts[1], until: Number(parts[2]), join: parts[3] === 'j' }
+  if (!match(challengeTag(secret, origin, c), parts[4]) || c.until <= Date.now()) return
+  return c
+}
+
 // The short public username filters invalid pairs before the registry lookup.
 // Authorization still requires a constant-time match of the full verifier in
 // the registry, followed by the usual mailbox and device binding checks.

@@ -25,7 +25,7 @@ Use Node.js 24, npm, Bash and Chromium. Set `CHROME_BIN` if Chromium is outside 
 npm run approve -- --local PAIRING_ID
 ```
 
-Select **Check approval** and sign in. A real phone and Google callbacks require a public HTTPS deployment. The automated tests use isolated storage, virtual passkeys and simulated Google APIs. No Google or Cloudflare account is required for the tests.
+Select **Check approval** and sign in. Only this local build answers on `localhost` or `127.0.0.1`. A deployed relay is built with its hostname and refuses every other origin. A real phone and Google callbacks require a public HTTPS deployment. The automated tests use isolated storage, virtual passkeys and simulated Google APIs. No Google or Cloudflare account is required for the tests.
 
 ## Verification
 

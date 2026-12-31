@@ -1,6 +1,14 @@
 import { DurableObject } from 'cloudflare:workers'
 import { Buffer } from 'node:buffer'
-import { hash, match, random, issueLogin } from './credentials.ts'
+import {
+  hash,
+  match,
+  random,
+  issueLogin,
+  signChallenge,
+  readChallenge,
+  challengeSeconds,
+} from './credentials.ts'
 import {
   generateRegistrationOptions,
   generateAuthenticationOptions,
@@ -12,7 +20,7 @@ import {
 } from '@simplewebauthn/server'
 import type { Env } from './index.ts'
 
-import { site } from './site.ts'
+import { local, site } from './site.ts'
 import { ConnectionFailure, seal, unseal, authorize, connect, config, type Config } from './google.ts'
 type Attempt = {
   until: number
@@ -26,7 +34,10 @@ type Registry = { project: string; push: boolean; blob: string }
 
 export function originFor(url: URL) {
   if (url.origin === site) return site
-  if (url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname)) return url.origin
+  // Loopback access exists for `npm run dev` and the tests. A deployed
+  // build answers only at its pinned origin.
+  if (local && url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname))
+    return url.origin
   return ''
 }
 export const securityHeaders = {
@@ -46,7 +57,7 @@ export function error(message = 'Sign in again.', code = 401) {
   return json({ error: message }, code)
 }
 type Device = { user: string; digest: string; box: string; label: string; created: number; bound?: string }
-type Challenge = { value: string; until: number; join: boolean }
+type Spent = { id: string; until: number }
 type Setup = {
   project: string
   create: boolean
@@ -125,24 +136,20 @@ export class Access extends DurableObject<Env> {
           supportedAlgorithmIDs: [-7, -257],
         })
       : await generateAuthenticationOptions({ rpID, userVerification: 'required' })
-    const challenge = { join, value: options.challenge, until: Date.now() + 180000 }
-    this.kv.put('challenges', [challenge, ...this.recent<Challenge>('challenges').slice(0, 31)])
+    // Anyone can ask for a challenge, so this request must not store one.
+    const signed = signChallenge(this.env.DEVICE_KEY, origin, options.challenge, join)
     return json(
       { join, options, autoApprove: join && this.validInvite(req, origin) },
       200,
-      cookie(origin, 'challenge', challenge.value, 180),
+      cookie(origin, 'challenge', signed, challengeSeconds),
     )
   }
   private async finish(req: Request, origin: string) {
     const input = await req.json<RegistrationResponseJSON | AuthenticationResponseJSON>()
-    const value = readCookie(req, origin, 'challenge'),
-      list = this.recent<Challenge>('challenges')
-    const found = list.find((x) => x.value === value)
-    if (!found) return error('That request expired. Try again.', 400)
-    this.kv.put(
-      'challenges',
-      list.filter((x) => x !== found),
-    )
+    const expired = () => error('That request expired. Try again.', 400)
+    const found = readChallenge(this.env.DEVICE_KEY, origin, readCookie(req, origin, 'challenge'))
+    if (!found) return expired()
+    const value = found.value
     const checks = {
       expectedOrigin: origin,
       expectedRPID: new URL(origin).hostname,
@@ -163,7 +170,6 @@ export class Access extends DurableObject<Env> {
       if (this.validInvite(req, origin)) {
         this.kv.put('owner', key)
         this.kv.delete('pending')
-        this.kv.delete('challenges')
         return json({ approved: true }, 200, cookie(origin, 'challenge', '', 0))
       }
       // A public reference to the new credential, never sufficient to sign in.
@@ -171,7 +177,9 @@ export class Access extends DurableObject<Env> {
         .slice(0, 20)
         .toUpperCase()
       const pending = { code, until: Date.now() + 30 * 60 * 1000, key }
-      this.kv.put('pending', [pending, ...this.recent<Pending>('pending').slice(0, 15)])
+      // Repeating a registration replaces its own entry, never another one.
+      const others = this.recent<Pending>('pending').filter((x) => x.code !== code)
+      this.kv.put('pending', [pending, ...others.slice(0, 15)])
       return json({ code }, 200, cookie(origin, 'challenge', '', 0))
     }
     if (!owner || found.join || owner.id !== input.id) return error('Use the approved passkey.', 403)
@@ -183,6 +191,15 @@ export class Access extends DurableObject<Env> {
     if (!result.verified || !result.authenticationInfo.userVerified) return error()
     const current = this.kv.get<WebAuthnCredential>('owner')
     if (!current || current.id !== owner.id || current.counter !== owner.counter) return error()
+    // Each challenge buys one session. Only a response signed by the owner's
+    // passkey gets this far, so nobody else can add to this list. The check
+    // and the write run together, without awaiting I/O.
+    const id = hash(value),
+      spent = this.recent<Spent>('spent')
+    if (spent.some((x) => x.id === id)) return expired()
+    this.kv.put('spent', [{ id, until: found.until }, ...spent])
+    // Earlier releases stored every requested challenge.
+    this.kv.delete('challenges')
     if (current.counter !== result.authenticationInfo.newCounter)
       this.kv.put('owner', { ...current, counter: result.authenticationInfo.newCounter })
     const secret = random()
@@ -198,7 +215,6 @@ export class Access extends DurableObject<Env> {
     if (!entry) return error('Registration expired or not found.', 404)
     this.kv.put('owner', entry.key)
     this.kv.delete('pending')
-    this.kv.delete('challenges')
     return json({ approved: true })
   }
   private checkPhone(input: { user: string; digest: string; device: string; queryUser: string }) {

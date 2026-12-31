@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto'
+import { subkey } from './credentials.ts'
 
 export const timingKey = 'findTiming'
 export const receivedHeader = 'X-Relay-Find-Received'
@@ -61,8 +62,10 @@ export class FindTiming {
   dataPage = false
   constructor(clock: FindClock, vault: string, mailbox: string, device: string) {
     this.clock = clock
+    // The vault secret itself only encrypts stored grants and folder trees.
+    const key = subkey(vault, 'find-timing')
     this.tag = (field, value) =>
-      createHmac('sha256', vault)
+      createHmac('sha256', key)
         .update(JSON.stringify(['find-timing-v1', mailbox, device, field, value]))
         .digest('base64url')
         .slice(0, 22)

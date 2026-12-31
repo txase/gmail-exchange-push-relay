@@ -48,8 +48,9 @@ const relay = new Miniflare(
       ACCESS: { className: 'Access', useSQLite: true },
     },
     // This test compresses enrollment, setup, multiple outages and
-    // recovery into one minute, including independent status probes.
-    ratelimits: { AUTH_LIMIT: { ...config.ratelimits[0], simple: { limit: 120, period: 60 } } },
+    // recovery into one minute, including independent status probes
+    // and a burst of anonymous passkey requests.
+    ratelimits: { AUTH_LIMIT: { ...config.ratelimits[0], simple: { limit: 200, period: 60 } } },
     bindings: {
       FIRST_OWNER: Date.now() + 1800000 + '.' + createHash('sha256').update(invite).digest('hex'),
       APPROVE_HASH: createHash('sha256').update(enrollment).digest('hex'),
@@ -110,11 +111,14 @@ try {
   page.setDefaultTimeout(8000)
   let overrideHealth
   let retries = 0
+  let lastFinish
   await page.route('**/*', async (route) => {
     const req = route.request()
     assert(!req.url().includes(invite))
     if (new URL(req.url()).origin !== origin) return route.abort()
     if (req.url() === origin + '/owner/resync') retries++
+    if (req.url() === origin + '/owner/finish')
+      lastFinish = { method: 'POST', headers: await req.allHeaders(), body: req.postDataBuffer() }
     if (overrideHealth && req.url() === origin + '/owner/health')
       return route.fulfill({ json: overrideHealth })
     const response = await relay.dispatchFetch(req.url(), {
@@ -140,6 +144,9 @@ try {
     },
   })
   assert.equal((await relay.dispatchFetch('https://mail-relay.different.workers.dev/')).status, 403)
+  // A deployed build answers only at its pinned origin, never on loopback.
+  for (const loopback of ['http://localhost/', 'http://127.0.0.1:8787/', 'http://localhost:8787/owner/begin'])
+    assert.equal((await relay.dispatchFetch(loopback, { method: 'POST' })).status, 403)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(origin + '/#setup=' + key())
@@ -161,8 +168,43 @@ try {
     body: JSON.stringify({ code: 'F'.repeat(20) }),
   })
   assert.equal(replay.status, 409)
+  // The browser now holds a sign-in challenge. Anonymous requests for more
+  // store nothing, so no number of them can displace or expire it.
+  const anonymous = async (path, cookie, body = '{}') => {
+    const r = await relay.dispatchFetch(origin + '/owner/' + path, {
+      method: 'POST',
+      headers: { origin, 'content-type': 'application/json', ...(cookie && { cookie }) },
+      body,
+    })
+    await r.arrayBuffer()
+    return r
+  }
+  let stray
+  for (let i = 0; i < 40; i++) {
+    const r = await anonymous('begin')
+    assert.equal(r.status, 200)
+    stray = r.headers.get('set-cookie').split(';')[0]
+  }
+  assert.match(stray, /^__Host-relay-challenge=[\w-]{43}\.\d{13}\.a\.[\w-]{43}$/)
+  const [cookieName, token] = stray.split('=')
+  const [value, until, , tag] = token.split('.')
+  const guess = JSON.stringify({ id: 'not-the-passkey' })
+  for (const forged of [
+    value,
+    [value, until, 'j', tag].join('.'),
+    [value, Number(until) + 60000, 'a', tag].join('.'),
+    [value, until, 'a', tag.slice(0, -1)].join('.'),
+  ])
+    assert.equal((await anonymous('finish', cookieName + '=' + forged, guess)).status, 400)
+  // A genuine challenge is accepted, and then only the passkey can finish it.
+  assert.equal((await anonymous('finish', stray, guess)).status, 403)
   await page.getByText('Sign in with passkey', { exact: true }).click()
   await page.waitForSelector('#app')
+  // The completed sign-in bought one session. Sending it again buys nothing.
+  const again = await relay.dispatchFetch(origin + '/owner/finish', lastFinish)
+  assert.equal(again.status, 400)
+  assert.equal(again.headers.get('set-cookie'), null)
+  console.log('PASS loopback refused, stateless passkey challenges, forgery and replay rejected')
   assert.equal(
     (
       await relay.dispatchFetch(origin + '/owner/project-status', {

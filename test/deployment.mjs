@@ -58,17 +58,17 @@ try {
   assert.deepEqual(config.routes, [{ pattern: host, custom_domain: true, zone_name: zone }])
   assert.deepEqual(config.migrations, base.migrations)
   assert.equal(config.account_id, account)
-  const [{ text }] = (
-    await build({
-      entryPoints: ['src/site.ts'],
-      bundle: true,
-      write: false,
-      format: 'esm',
-      define: config.define,
-    })
-  ).outputFiles
-  const { site } = await import('data:text/javascript,' + encodeURIComponent(text))
+  const built = async (define) => {
+    const [{ text }] = (
+      await build({ entryPoints: ['src/site.ts'], bundle: true, write: false, format: 'esm', define })
+    ).outputFiles
+    return import('data:text/javascript,' + encodeURIComponent(text))
+  }
+  const { site, local } = await built(config.define)
   assert.equal(site, 'https://' + host)
+  // Only a build with no pinned host, as in local development, accepts loopback.
+  assert.equal(local, false)
+  assert.equal((await built({})).local, true)
   run('initialize', ['--local'])
   run('initialize', ['--local'])
   run('initialize')
