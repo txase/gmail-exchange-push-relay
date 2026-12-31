@@ -1,9 +1,9 @@
 # Gmail Exchange ActiveSync Mail Relay
 
-**Get Gmail push in the iOS Mail app.** Google doesn't support push email for iOS except through their own Gmail app. You want push email so you don't miss time-sensitive emails, but you're tired of the Gmail app's bugs. This relay enables you to set up your personal Gmail account as an "Exchange" Mail account in iOS. The relay runs in your Cloudflare account, fitting well within the free tier for the vast majority of personal email use.
+**Get Gmail push in the iOS Mail app.** When you add a personal Gmail account through the Google option on iPhone, Apple Mail fetches new mail periodically. I wanted time-sensitive messages to arrive right away without having to use the Gmail app. This relay lets you add Gmail as a Microsoft Exchange account in Mail and receive push updates through Exchange ActiveSync.
 
-- **Hosting** — Use a Cloudflare account on Workers Free. You can use the Cloudflare generated `mail-relay.<your-account-subdomain>.workers.dev` address. You can also use your own domain, but there's no requirement to do so.
-- **Clients** — Tested with Apple Mail on iPhone. Other clients need manual Exchange ActiveSync setup, Basic authentication over HTTPS and support for Direct Push (`Ping`). Compatibility may vary. Note that on macOS the Mail app and Gmail support IMAP IDLE, so you don't need to and shouldn't use this relay.
+- **Hosting** — Run the relay in your own Cloudflare account on Workers Free. Use the included `mail-relay.<your-account-subdomain>.workers.dev` address or your own domain.
+- **Clients** — Tested with Apple Mail on iPhone. Other clients need manual Exchange ActiveSync setup, Basic authentication over HTTPS and Direct Push (`Ping`). On macOS, Mail uses a different Exchange protocol. Add Gmail through Google instead. The Mac can use IMAP IDLE while connected.
 
 **AS-IS / NO WARRANTY.** I'm using this personally, but consider this project to be a personal project of mine that you can evaluate, fork, and use for your own purposes. I make no promises of functionality, fixes (of any kind), etc.
 
@@ -17,8 +17,10 @@ Use a computer with [Node.js 24 and npm](https://nodejs.org/), a passkey-capable
    npm ci && npm run setup
    ```
 
-2. **Open the private dashboard link.** It can claim the new relay for 30 minutes. Keep it private. Create a passkey and sign in. You can close the terminal.
+2. **Open the private dashboard link.** Anyone with the link can claim the new relay for 30 minutes. Create a passkey and sign in. After signing in, you can close the terminal.
 3. **Follow the dashboard.** It walks you through Google Cloud Shell, Google Auth Platform, Gmail consent and manual Exchange setup. It checks the Google push route, your web client file, Gmail access, Inbox sync and whether your app is listening.
+
+See the [deployment guide](docs/deployment.md) for updates and recovery, or [connect Gmail and your iPhone](docs/google-and-iphone.md) for the setup screens. Each device login can read, organize and send mail for its linked address. Review [account access and privacy](docs/privacy.md) before connecting.
 
 ## Do I need a domain?
 
@@ -26,9 +28,11 @@ No. Cloudflare [provides HTTPS on workers.dev](https://developers.cloudflare.com
 
 ## Will it fit on the Cloudflare Workers Free plan?
 
-Ordinary personal use should generally fit. In one 24-hour sample of mine, the relay used about **4% of Worker requests, 5% of Durable Object duration and 12% of database writes** of a day's worth of quota available on Free. The service state (e.g. database content) should be steady under 1 MiB in total size. Large attachments, frequent folder syncs, retries and extra devices can increase Worker usage, but do not increase stateful data usage. [Usage and limits](docs/deployment.md#free-tier-budget)
+Ordinary personal use should generally fit. In one 24-hour sample of mine, the relay used about **4% of the daily Worker request allowance, 5% of Durable Object duration and 12% of database writes**. Those allowances are shared across your Cloudflare account.
 
-Google Cloud has separate quotas and billing rules, but relay functionality should easily fit within them. At worst case, Gmail imposes per-minute usage limits, so any overusage effects have a time limited duration.
+Storage depends on the number of devices, synced folders and recent sends and draft saves. The relay keeps sync state and temporary receipts. It does not archive message bodies or attachments. Large transfers can still hit per-request limits. See the [usage figures and limits](docs/deployment.md#free-tier-budget).
+
+Google applies separate [Gmail API quotas](https://developers.google.com/workspace/gmail/api/reference/quota) and [Pub/Sub pricing](https://cloud.google.com/pubsub/pricing). A burst of searches can temporarily delay new requests.
 
 ## How it works
 
@@ -41,18 +45,18 @@ flowchart LR
   I[Mail app] <-->|ActiveSync Ping and Sync| W
 ```
 
-The Worker holds the client's long-running Ping while the mailbox object can sleep. A Google notification prompts the relay to check Gmail and signal a change. The app fetches messages with Sync and decides when to show an alert.
+The Worker holds the client's long-running Ping while the mailbox object can sleep. A Google notification prompts the relay to check Gmail and signal a change. The app fetches messages with Sync and decides when to show an alert. If you skip Pub/Sub during setup, the relay checks Gmail every 15 minutes and loses instant delivery.
 
 ## Features and limits
 
 | Area | Behavior |
 | --- | --- |
 | Inbox | Push, read status and attachments. |
-| Accounts | Up to eight Gmail accounts with an appropriate Google project. Use a separate app password per device and mailbox. |
+| Accounts | One address with Google Personal mode or up to eight with External. Use a separate app password for each device and address, up to 24 logins per relay. |
 | Organization | Two-way read status, stars, archive, moves, Trash and Gmail labels. |
 | Compose | Draft saves, sending, replies and forwarding from the connected Gmail address. |
 | Search | Server searches can reach older mail beyond the sync window. Find returns up to 150 matches. |
-| Attachments | Up to 6 MiB per Gmail attachment or raw MIME message, subject to response budgets and encoding overhead. |
+| Attachments | Personal Gmail allows 25 MB of attachments combined per send. The relay accepts up to 35 MiB per complete outgoing MIME message and 50 MiB of downloads per response. [Details](docs/mail.md#attachments) |
 | Unsupported | Calendar, contacts, permanent deletion and full Exchange compatibility. |
 
 See [mail behavior and troubleshooting](docs/mail.md) and [local development](docs/development.md).

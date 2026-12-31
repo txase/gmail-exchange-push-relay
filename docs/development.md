@@ -9,6 +9,9 @@
 | `src/codec.ts`, `src/tags.ts`, `src/mail.ts` | WBXML and ActiveSync command encoding, sync keys and message flags |
 | `src/google.ts`, `src/inbox.ts`, `src/history.ts` | Google authorization, push verification, message retrieval and Inbox paging |
 | `src/session.ts`, `src/folders.ts`, `src/actions.ts` | Folder synchronization and Gmail label operations |
+| `src/find.ts`, `src/find-cache.ts`, `src/search-budget.ts`, `src/find-timing.ts` | Server search, preview reuse, quota estimates and timing |
+| `src/body-text.ts`, `src/mime.ts` | Notification previews and streaming Base64 encoding |
+| `src/transfer.ts`, `src/upload.ts` | Bounded request handling, streamed Gmail downloads and media uploads |
 | `src/submit.ts`, `src/draft-*.ts` | Sending, MIME validation and matching draft revisions |
 | `src/device-storage.ts` | Per-device folder views, search results and delivery history |
 | `scripts/` | Local initialization, Cloudflare configuration, owner approval and Google Cloud setup |
@@ -29,6 +32,28 @@ Select **Check approval** and sign in. A real phone and Google callbacks require
 Use `npm run format:check` to check formatting. Run `npm run check` for TypeScript or `npm test` for the full suite. The local test entry point intercepts outbound Google requests. Always keep `src/index.ts` as the deployment entry point.
 
 `node test/setup.mjs` simulates the interactive deployment, including a competing Worker appearing during setup. `node test/hosted.mjs` runs the production entry point locally at a simulated HTTPS `workers.dev` origin. Chromium exercises WebAuthn and a local service handles Google calls. It checks first owner enrollment, a signed setup probe, the OAuth redirect, watch, reloads during setup, signed Pub/Sub delivery and a simulated Exchange client syncing and listening for Inbox changes. Cloudflare edge filtering, live Google policy and phone notifications still need a real installation.
+
+## Large transfers
+
+The edge Worker forwards authenticated Sync and compose requests directly to the mailbox object. The object serializes uploads and buffers one request for validation and replay detection. The envelope allows 64 KiB of protocol overhead in addition to the 35 MiB MIME limit. Small messages use Gmail's JSON API. Messages over 256 KiB use streamed media uploads. Threaded replies carry the thread ID in a multipart upload. A transfer failure after submission keeps the receipt reserved.
+
+The [50 MiB download budget](mail.md#attachments) is shared across a response. The relay decodes large Gmail downloads incrementally, including attachment data over 256 KiB and raw MIME above the 2 MiB buffer threshold. For a full single-message WBXML response, the size can remain unknown until the end. Multipart offsets, multiple results and explicit truncation can require a second Gmail read to measure a large MIME message accurately. A small preview stops after the first block past the requested length. File downloads use the size from Gmail's part metadata. The relay does not store attachment bytes in the database.
+
+Run `node test/native-google.mjs` for the large-file checks in local workerd with a simulated Gmail endpoint. These include a 25 MiB binary attachment in an outgoing message, a 35 MiB outgoing MIME message, a 35 MiB attachment download and a 50 MiB incoming MIME message. Run `node test/attachments.mjs` for ranges, truncation and malformed streams. These tests establish relay behavior. A live Google account, client or Worker can impose additional limits.
+
+## Submission receipts
+
+`src/submit.ts` reserves a request ID and fingerprint before calling Gmail. This lets an exact retry reuse a confirmed result. A lost response can leave the request unconfirmed, in which case the relay blocks automatic resubmission. Check Gmail before retrying manually.
+
+New submissions and newly blocked send IDs scan up to 64 `out:` entries at a time. Successful mailbox checks also scan at most once an hour, without an extra timer or Gmail request. The saved cursor advances past fresh entries and wraps at the end, so a long run of recent receipts cannot hide older ones. Cleanup deletes only receipts older than 30 days. Replay protection ends when the receipt is removed.
+
+`node test/native-google.mjs` exercises cursor wraparound, expiry behind more than 256 fresh entries and replay against local SQLite. `npm test` also covers cleanup during normal mailbox checks.
+
+## Search requests
+
+`Find` returns up to 150 results. On a cold search the relay reads up to 12 previews for the first page and 24 on subsequent pages. A fully validated cached page can return up to 48. The older `Search` path returns up to 100 results in pages of four. These limits are independent of the Inbox window.
+
+The relay estimates Gmail usage for Find and related downloads per mailbox. It counts usage over a rolling minute in five-second buckets and pauses before exceeding 4,800 units to leave room for normal sync. Other applications and mailbox activity can still trigger Google's own limits.
 
 ## Why Find uses direct Gmail reads
 
