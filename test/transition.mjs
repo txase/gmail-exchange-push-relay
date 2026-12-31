@@ -237,9 +237,13 @@ assert.equal(polling.nextCheck, alarmAt)
 assert.equal(alarmAt, polling.last + 900000)
 assert(polling.retryWatchAt > Date.now() + 3590000)
 const due = Date.now() + 30000
+// No sends are required to finish cleaning an old backlog. Visits in
+// the same hour should not scan receipts on every Gmail notification.
+kv.put('out:old', { at: Date.now() - 31 * 86400000, fingerprint: 'blocked' })
 kv.put('health', { ...kv.get('health'), renew: due })
 await retryBox.alarm()
 assert.equal(alarmAt, due)
+assert(kv.get('out:old'))
 watchStatus = 200
 assert.equal((await retry()).status, 200)
 const restored = await control('health')
@@ -257,8 +261,9 @@ await retryBox.alarm()
 assert.equal((await control('health')).limited, true)
 snapshotStatus = 200
 watchStatus = 200
-kv.put('health', { ...kv.get('health'), renew: 0 })
+kv.put('health', { ...kv.get('health'), renew: 0, nextReceiptSweep: 0 })
 await retryBox.alarm()
+assert.equal(kv.get('out:old'), undefined)
 assert.equal((await control('health')).limited, undefined)
 assert.equal((await control('health')).watchIssue, undefined)
 // The Inbox can fail in the same attempt as a watch renewal. Keep

@@ -3,6 +3,7 @@ import { observe, inboxKey, type Candidate } from './history.ts'
 import { protocolVersion } from './draft-status.ts'
 import { MailSession, isCompose, invalidate, resetViews, pendingView, knownReads } from './session.ts'
 import { deviceStorage } from './device-storage.ts'
+import { pruneReceipts } from './submit.ts'
 import { FindCache, type FindUsage } from './find-cache.ts'
 import { FindTiming, receivedHeader } from './find-timing.ts'
 import { FindFailure } from './find.ts'
@@ -56,6 +57,7 @@ type Health = {
   expires: number
   renew: number
   nextCheck?: number
+  nextReceiptSweep?: number
   watchIssue?: 'failed' | 'quota'
   limited?: boolean
   failed?: boolean
@@ -392,6 +394,11 @@ export class Mailbox extends DurableObject<Env> {
       if (dirty) h.sequence = (h.sequence ?? 0) + 1
       if (force) h.resend = h.sequence
       h.last = Date.now()
+      // Continue cleanup on existing Inbox checks when outbound mail is idle.
+      if (h.last >= (h.nextReceiptSweep ?? 0)) {
+        pruneReceipts(this.kv, h.last)
+        h.nextReceiptSweep = h.last + 3600000
+      }
       h.failed = false
       delete h.limited
       delete h.needsAuthorization

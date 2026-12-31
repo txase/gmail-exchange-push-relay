@@ -195,6 +195,23 @@ type Receipt = {
   draft?: string
   addKey?: number
 }
+const receiptPrefix = 'out:'
+const receiptCursor = 'receiptCursor'
+const receiptBatch = 64
+const receiptLifetime = 30 * 86400000
+
+// Keys are ordered by hash, not age. Resume after the last key examined,
+// even if it was deleted. Keep the cursor outside the receipt namespace.
+export function pruneReceipts(kv: SyncKvStorage, now: number) {
+  const startAfter = kv.get<string>(receiptCursor)
+  const page = [...kv.list<Receipt>({ prefix: receiptPrefix, startAfter, limit: receiptBatch })]
+  for (const [key, receipt] of page) {
+    if (receipt.at < now - receiptLifetime) kv.delete(key)
+  }
+  if (page.length === receiptBatch) kv.put(receiptCursor, page[page.length - 1][0])
+  else if (startAfter) kv.delete(receiptCursor)
+}
+
 export type Outbox = {
   store: DurableObjectStorage
   active: () => boolean
@@ -209,11 +226,15 @@ export function blockSubmission(ctx: Outbox, n: Tag) {
   if (!id || id.length > 128 || !ctx.active()) return
   const name = receiptName(ctx, 'send:' + id)
   const previous = ctx.store.kv.get<Receipt>(name)
-  if (!previous) ctx.store.kv.put(name, { at: Date.now(), fingerprint: 'blocked' })
+  if (!previous) {
+    const at = Date.now()
+    pruneReceipts(ctx.store.kv, at)
+    ctx.store.kv.put(name, { at, fingerprint: 'blocked' })
+  }
   return previous?.done === true
 }
 function receiptName(ctx: Outbox, key: string) {
-  return 'out:' + hash(ctx.device + ':' + key)
+  return receiptPrefix + hash(ctx.device + ':' + key)
 }
 // Retain exact replies after the phone recycles a Drafts Add ClientId.
 // The history namespace cannot collide with client-chosen IDs or sends.
@@ -245,8 +266,7 @@ async function once(
     kv.put(archivedName(ctx, key, previous.fingerprint), previous)
   }
   const at = Date.now()
-  for (const [k, r] of kv.list<Receipt>({ prefix: 'out:', limit: 256 }))
-    if (at - r.at > 30 * 86400000) kv.delete(k)
+  pruneReceipts(kv, at)
   const pending = { at, fingerprint, ...(addKey !== undefined && { addKey }) }
   kv.put(name, pending)
   await ctx.store.sync()

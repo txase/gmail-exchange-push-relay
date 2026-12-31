@@ -13,7 +13,7 @@ const script = (
     format: 'esm',
     platform: 'neutral',
     mainFields: ['module', 'main'],
-    external: ['node:*'],
+    external: ['node:*', 'cloudflare:workers'],
   })
 ).outputFiles[0].text
 const calls = []
@@ -23,6 +23,7 @@ const m = new Miniflare(
     script,
     compatibilityDate: conf.compatibility_date,
     compatibilityFlags: conf.compatibility_flags,
+    durableObjects: { RECEIPTS: { className: 'ReceiptTest', useSQLite: true } },
     outboundService: async (req) => {
       const url = new URL(req.url)
       calls.push(url.hostname + url.pathname)
@@ -44,6 +45,10 @@ const m = new Miniflare(
         })
       }
       assert.equal(url.hostname, 'gmail.googleapis.com')
+      if (url.pathname.endsWith('/messages/send')) {
+        assert.equal(req.method, 'POST')
+        return Response.json({ id: 'sent' })
+      }
       assert.equal(
         req.headers.get('authorization'),
         url.pathname.endsWith('/profile') ? 'Bearer first' : 'Bearer second',
@@ -84,6 +89,22 @@ try {
   console.log(
     'PASS native workerd fetch: token exchange, Gmail profile, token refresh, watch, list, both 307 responses blocked. Stubbed destinations only.',
   )
+  const ns = await m.getDurableObjectNamespace('RECEIPTS')
+  const result = await ns.get(ns.idFromName('test')).fetch('https://localhost/receipts')
+  assert.equal(result.status, 200)
+  assert.deepEqual(await result.json(), {
+    protectedAtCutoff: 2,
+    expiredAfterCutoff: 0,
+    before: 130,
+    middle: 66,
+    after: 0,
+    replayed: true,
+    remaining: 256 + 9 + 10,
+    wrapped: true,
+    unrelated: true,
+  })
+  assert.equal(calls.filter((path) => path.endsWith('/messages/send')).length, 9)
+  console.log('PASS SQLite receipt cleanup past 256 fresh entries, wraparound and send replay')
 } finally {
   await m.dispose()
 }
