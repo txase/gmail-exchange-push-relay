@@ -32,6 +32,10 @@ Cloudflare [supports personal projects on workers.dev](https://developers.cloudf
 
 ## Update an existing installation
 
+**Before upgrading from an older version**, check paired logins and remove any you no longer trust. Check for unsent messages in your mail app. Devices with existing Gmail write authorization can now send and organize mail immediately. The relay still blocks retries of previously rejected send IDs.
+
+If Google previously granted only read access, add `https://www.googleapis.com/auth/gmail.modify` under **Data Access** for the existing Google project. Select **Reconnect Gmail** for that address after updating. Use the same Google account to keep device bindings. Mail may need a folder refresh. The old test inbox is retired.
+
 Keep your hostname, account ID, Worker name, rate limit namespace, SQLite classes, migrations and Worker secrets. Back up your local configuration before updating the source. Review changes to `wrangler.jsonc` and reconcile them with your ignored deployment file. The checked-in file is for local development.
 
 ```sh
@@ -57,6 +61,6 @@ One personal installation on Workers Free recorded these approximate totals in a
 
 The Worker holds each pending HTTP Ping. The Durable Object uses a hibernatable WebSocket, so time spent idle and eligible for hibernation incurs no duration charge. A single object continuously active at 128 MB would use about 11,059 GB-s in a day. A connected phone does not require that much active time.
 
-Watch **Workers & Pages** and **Durable Objects** analytics for errors, CPU, requests, duration, rows and storage. Daily quotas are shared across the account. Free also limits Worker HTTP requests to 10 ms of CPU and 50 subrequests, and SQLite storage to 1 GB per object and 5 GB total. Large messages can hit per-request limits even with plenty of daily allowance left. Reaching a free limit can interrupt sync. Start with the default Inbox window and enable extra folders as needed.
+Watch **Workers & Pages** and **Durable Objects** analytics for errors, CPU, requests, duration, rows and storage. Daily quotas are shared across the account. Free also limits Worker HTTP requests to 10 ms of CPU and 50 subrequests, and SQLite storage to 1 GB per object and 5 GB total. Large messages can hit per-request limits even with plenty of daily allowance left. Reaching a free limit can interrupt sync. Each device uses separate folder views. Check usage after adding devices or syncing large mailboxes.
 
 See [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Durable Object pricing and hibernation](https://developers.cloudflare.com/durable-objects/platform/pricing/), [storage limits](https://developers.cloudflare.com/durable-objects/platform/limits/) and [Google Pub/Sub pricing](https://cloud.google.com/pubsub/pricing).

@@ -1,10 +1,10 @@
 # Mail Relay
 
-**Get Gmail push in the mail app you prefer.** Mail Relay connects Gmail to clients that support Microsoft Exchange ActiveSync. After setup, you can receive and read mail without the Gmail app or a Gmail browser tab. Each Gmail address gets its own Exchange account.
+**Get Gmail push in the mail app you prefer.** Mail Relay connects Gmail to clients that support Microsoft Exchange ActiveSync. After setup, you can receive, organize and send mail without the Gmail app or a Gmail browser tab. Each Gmail address gets its own Exchange account.
 
 - **Hosting** — Use a Cloudflare account on Workers Free. You can use the included `mail-relay.<your-subdomain>.workers.dev` address. You don't need to buy a domain or change your mail records.
 - **Clients** — Tested with Apple Mail on iPhone. Other clients need manual Exchange ActiveSync setup, Basic authentication over HTTPS and Direct Push (`Ping`). Compatibility varies.
-- **Privacy** — Experimental software for one owner. You operate the relay and authorize it to read mail and attachments. Start with a test mailbox and review [what the relay can access](docs/privacy.md).
+- **Privacy** — Experimental software for one owner. You operate the relay and authorize it to read, organize, draft and send mail with Google’s `gmail.modify` permission. Start with a test mailbox and review [what the relay can access](docs/privacy.md).
 
 ## Quick start
 
@@ -21,7 +21,7 @@ Use a computer with [Node.js 24 and npm](https://nodejs.org/), a passkey-capable
 
 Only the phone can confirm an alert appeared. On iPhone enable **Alerts** for the specific account, lock the phone and have a new message arrive. [Setup help](docs/google-and-iphone.md) · [Troubleshoot delivery](docs/mail.md#checking-delivery)
 
-Already running Mail Relay? Follow the [update guide](docs/deployment.md#update-an-existing-installation). Keep the original keys, account and hostname.
+Already running Mail Relay? Follow the [update guide](docs/deployment.md#update-an-existing-installation). Keep the original keys, account and hostname. Review paired devices and pending Outbox items first. All linked devices with existing Gmail write consent gain sending and organization automatically. Older connections without that consent must reconnect through Google.
 
 ## Do I need a domain?
 
@@ -54,9 +54,10 @@ The Worker holds the client's long-running Ping while the mailbox object can sle
 | --- | --- |
 | Inbox | Push, read status and attachments. The initial 36-message window can grow to 500 when the relay detects Apple Mail's scrolling pattern. |
 | Accounts | Up to eight Gmail accounts with an appropriate Google project. Use a separate app password per device and mailbox. |
-| Optional writes | Read and unread changes, stars, archive, moves, Trash, drafts and sending. New connections are read-only. |
-| Folder trial | One paired phone per mailbox. Gmail labels, Sent, Drafts, Junk and search. |
+| Organization | Two-way read status, stars, archive, moves, Trash and Gmail labels. |
+| Compose | Draft saves, sending, replies and forwarding from the connected Gmail address. |
+| Search | Server searches can reach older mail beyond the sync window. Find returns up to 150 matches. |
 | Attachments | Up to 6 MiB per Gmail attachment or raw MIME message, subject to response budgets and encoding overhead. |
 | Unsupported | Calendar, contacts, permanent deletion and full Exchange compatibility. |
 
-See [mail settings](docs/mail.md), [synthetic tests](docs/experiments.md) and [local development](docs/development.md). Share the source from GitHub and keep your installation directory private.
+See [mail behavior and troubleshooting](docs/mail.md) and [local development](docs/development.md). Share the source from GitHub and keep your installation directory private.
