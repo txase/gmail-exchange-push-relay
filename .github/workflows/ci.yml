@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# The checks only read the repository. They need no secrets and no
+# Cloudflare or Google account: the tests simulate both.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Format, types and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - name: Find the installed browser
+        run: |
+          browser=$(command -v google-chrome || command -v chromium || command -v chromium-browser)
+          echo "CHROME_BIN=$browser" >> "$GITHUB_ENV"
+          "$browser" --version
+      # Includes the type check. See docs/development.md.
+      - run: npm test

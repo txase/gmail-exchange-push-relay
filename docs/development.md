@@ -29,7 +29,7 @@ Select **Check approval** and sign in. Only this local build answers on `localho
 
 ## Verification
 
-Use `npm run format:check` to check formatting. Run `npm run check` for TypeScript or `npm test` for the full suite. The local test entry point intercepts outbound Google requests. Always keep `src/index.ts` as the deployment entry point.
+Use `npm run format:check` to check formatting. Run `npm run check` for TypeScript or `npm test` for the full suite. GitHub Actions runs the format check and the full suite on every pull request and on each push to the main branch. The local test entry point intercepts outbound Google requests. Always keep `src/index.ts` as the deployment entry point.
 
 `node test/setup.mjs` simulates the interactive deployment, including a competing Worker appearing during setup. `node test/hosted.mjs` runs the production entry point locally at a simulated HTTPS `workers.dev` origin. Chromium exercises WebAuthn and a local service handles Google calls. It checks first owner enrollment, a signed setup probe, the OAuth redirect, watch, reloads during setup, signed Pub/Sub delivery and a simulated Exchange client syncing and listening for Inbox changes. Cloudflare edge filtering, live Google policy and phone notifications still need a real installation.
 
