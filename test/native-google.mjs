@@ -1,5 +1,6 @@
 // Exercise the deployed Google module in workerd, including native fetch. All
 // outbound requests terminate in the local test service, never at Google.
+import { transferService, testTransfers } from './native-transfer.mjs'
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { build } from 'esbuild'
 import { readFileSync } from 'node:fs'
@@ -23,7 +24,10 @@ const m = new Miniflare(
     script,
     compatibilityDate: conf.compatibility_date,
     compatibilityFlags: conf.compatibility_flags,
-    durableObjects: { RECEIPTS: { className: 'ReceiptTest', useSQLite: true } },
+    durableObjects: {
+      TRANSFER: { className: 'TransferTest', useSQLite: true },
+      RECEIPTS: { className: 'ReceiptTest', useSQLite: true },
+    },
     outboundService: async (req) => {
       const url = new URL(req.url)
       calls.push(url.hostname + url.pathname)
@@ -45,6 +49,7 @@ const m = new Miniflare(
         })
       }
       assert.equal(url.hostname, 'gmail.googleapis.com')
+      if (req.headers.get('authorization') === 'Bearer transfer') return transferService(req, url)
       if (url.pathname.endsWith('/messages/send')) {
         assert.equal(req.method, 'POST')
         return Response.json({ id: 'sent' })
@@ -105,6 +110,7 @@ try {
   })
   assert.equal(calls.filter((path) => path.endsWith('/messages/send')).length, 9)
   console.log('PASS SQLite receipt cleanup past 256 fresh entries, wraparound and send replay')
+  await testTransfers(m)
 } finally {
   await m.dispose()
 }

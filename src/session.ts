@@ -2,7 +2,7 @@ import { recordInbox, deliveryKey } from './delivery.ts'
 import { affectsWindow, plan, filterOf, due, refreshHistory, type Signal } from './history.ts'
 import { all, sub, get, wire, wbxml, type Tag } from './codec.ts'
 import { A, G, M, basic, confirmRead, latest, newState, remove, type Message, type State } from './mail.ts'
-import { gmailSync, gmailItems, inView, StaleMessage, viewRead } from './inbox.ts'
+import { gmailSync, gmailItems, inView, StaleMessage, viewRead, transferBudget } from './inbox.ts'
 import { seal, unseal } from './google.ts'
 import {
   folderKey,
@@ -490,6 +490,7 @@ export class MailSession {
       return reply(A('Sync', A('Status', 12)))
     }
     const out: Tag[] = []
+    const transfers = transferBudget(cols.length > 1)
     const commits: View[] = []
     const checked = new Set<string>()
     let bodies = 0,
@@ -559,6 +560,7 @@ export class MailSession {
           this.opt.previews.seed,
           this.track,
           this.opt.previews,
+          transfers,
         )
       let result: Tag
       try {

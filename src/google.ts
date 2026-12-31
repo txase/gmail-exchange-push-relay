@@ -183,14 +183,29 @@ export async function gmail<T>(
   max = 1024 * 1024,
   method?: 'PUT',
 ): Promise<T> {
-  const meter = searchScope.getStore()
-  if (!body && !method) meter?.charge(resource)
-  const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/' + resource, {
-    redirect: 'manual',
-    signal: AbortSignal.timeout(15000),
+  const response = await gmailRequest(token, resource, {
     method: method ?? (body ? 'POST' : 'GET'),
-    headers: { authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
+  })
+  return readJson<T>(response, max)
+}
+
+// Keep redirects, errors and search metering identical for streams and JSON.
+export async function gmailRequest(
+  token: string,
+  resource: string,
+  options: { method?: string; body?: BodyInit; mediaType?: string; large?: boolean } = {},
+) {
+  const meter = searchScope.getStore()
+  const { method = 'GET', body, mediaType, large } = options
+  if (method === 'GET') meter?.charge(resource)
+  const base = mediaType ? 'https://gmail.googleapis.com/upload' : 'https://gmail.googleapis.com'
+  const r = await fetch(base + '/gmail/v1/users/me/' + resource, {
+    redirect: 'manual',
+    signal: AbortSignal.timeout(large ? 120000 : 15000),
+    method,
+    headers: { authorization: 'Bearer ' + token, 'Content-Type': mediaType ?? 'application/json' },
+    body,
   })
   if (r.status >= 300 && r.status < 400) throw new ConnectionFailure('redirect')
   if (!r.ok && r.status !== 403) meter?.failure(r.status, undefined, r.headers.get('Retry-After'))
@@ -208,9 +223,13 @@ export async function gmail<T>(
   }
   if (!r.ok) throw new GmailHttpError(r.status)
   if (!r.body) throw Error('Gmail response missing')
+  return r.body
+}
+
+export async function readJson<T>(stream: ReadableStream<Uint8Array>, max: number): Promise<T> {
   const chunks: Uint8Array[] = []
   let size = 0
-  for await (const c of r.body.values()) {
+  for await (const c of stream.values()) {
     size += c.byteLength
     if (size > max) throw new TooLarge()
     chunks.push(c)

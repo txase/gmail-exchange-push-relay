@@ -3,6 +3,7 @@ import { observe, inboxKey, type Candidate } from './history.ts'
 import { protocolVersion } from './draft-status.ts'
 import { MailSession, isCompose, invalidate, resetViews, pendingView, knownReads } from './session.ts'
 import { deviceStorage } from './device-storage.ts'
+import { envelope, envelopeLimit } from './transfer.ts'
 import { pruneReceipts } from './submit.ts'
 import { FindCache, type FindUsage } from './find-cache.ts'
 import { FindTiming, receivedHeader } from './find-timing.ts'
@@ -22,6 +23,7 @@ import {
   exchange,
   watch,
   GmailHttpError,
+  TooLarge,
   ConnectionFailure,
   type Grant,
   type Token,
@@ -587,16 +589,6 @@ export class Mailbox extends DurableObject<Env> {
     const session = this.session(id)
     if (path === '/Ping') return this.register(url, session)
     const cmd = path.slice(1)
-    const bytes = new Uint8Array(await req.arrayBuffer())
-    if (this.kv.get('revoked:' + id)) return new Response(null, { status: 401 })
-    let n: Tag | undefined
-    try {
-      n = bytes.length ? decode(bytes) : undefined
-      if (n ? n.name !== cmd : cmd !== 'Sync') throw Error()
-    } catch {
-      this.log(cmd, 'Unsupported request format', id)
-      return new Response(null, { status: 400, headers: base })
-    }
     try {
       const state = this.kv.get<State>('mail')
       if (!state?.mailbox) return json({}, 401)
@@ -605,6 +597,19 @@ export class Mailbox extends DurableObject<Env> {
       const queued = Date.now()
       const run = async () => {
         if (!active()) return json({}, 409)
+        // Read inside the mailbox queue so two devices cannot buffer
+        // two maximum-sized uploads at once. Ping bypasses this queue.
+        let n: Tag | undefined
+        try {
+          const bytes = await envelope(req, isCompose(cmd) || cmd === 'Sync' ? envelopeLimit : 65536)
+          if (!active()) return json({}, 409)
+          n = bytes.length ? decode(bytes, 65536) : undefined
+          if (n ? n.name !== cmd : cmd !== 'Sync') throw Error()
+        } catch (error) {
+          if (error instanceof TooLarge) return new Response(null, { status: 413, headers: base })
+          this.log(cmd, 'Unsupported request format', id)
+          return new Response(null, { status: 400, headers: base })
+        }
         const started = Date.now()
         const mail = new MailSession({
           timing:
@@ -923,9 +928,14 @@ export default {
       'multi',
       String(q.multi || req.headers.get('MS-ASAcceptMultiPart')?.toUpperCase() === 'T'),
     )
-    const body = await read(req, isCompose(cmd!) || cmd === 'Sync' ? 6 * 1024 * 1024 + 65536 : 65536)
-    if (!body) return fail(413)
     const stub = env.MAIL.getByName(box)
+    if (isCompose(cmd!) || cmd === 'Sync') {
+      if (Number(req.headers.get('Content-Length')) > envelopeLimit) return fail(413)
+      // Pass through the original stream. There is no edge-side MIME copy.
+      return stub.fetch(target, { method: 'POST', body: req.body })
+    }
+    const body = await read(req, 65536)
+    if (!body) return fail(413)
     if (cmd === 'Ping') return listen(req, stub, target, body)
     // The Worker supplies this stamp before auth and body buffering.
     // Never forward a timestamp supplied by the phone.

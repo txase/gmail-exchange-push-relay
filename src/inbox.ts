@@ -19,6 +19,7 @@ import {
 } from './mail.ts'
 import { hash } from './credentials.ts'
 import { all, sub, get, page, wire, wbxml, multipart, type Tag, type Source } from './codec.ts'
+import { MiB, openField, downloadLimit, sliceSource } from './transfer.ts'
 import { base64 } from './mime.ts'
 import { bodyText } from './body-text.ts'
 import type { FindCache } from './find-cache.ts'
@@ -60,8 +61,8 @@ type Mail = {
   snippet?: string
   sizeEstimate: number
 }
-const MiB = 1024 * 1024
-const limit = 6 * MiB
+const bufferedMime = 2 * MiB
+const smallFile = 256 * 1024
 const textPartLimit = 256 * 1024
 const clean = (v = '') => v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
 function header(p: Part, name: string) {
@@ -310,8 +311,12 @@ function metadataMail(id: string, p: Preview): Mail {
   }
 }
 
+// A single Sync response can contain several independently rendered folders.
+export function transferBudget(exact = false) {
+  return { remaining: downloadLimit, streams: 0, exact }
+}
 export class Reader {
-  private remaining = limit
+  private budget: ReturnType<typeof transferBudget>
   private cache = new Map<string, Mail>()
   private getToken: () => Promise<string>
   private draftFields: boolean
@@ -322,7 +327,9 @@ export class Reader {
     draftFields = false,
     savePreview?: SavePreview,
     previews?: FindCache,
+    budget = transferBudget(),
   ) {
+    this.budget = budget
     this.previews = previews
     this.savePreview = savePreview
     this.draftFields = draftFields
@@ -376,19 +383,20 @@ export class Reader {
       await this.getToken(),
       endpoint(m) + '?format=raw&fields=id,labelIds,internalDate,sizeEstimate,raw',
       undefined,
-      Math.ceil((limit * 4) / 3) + 8192,
+      Math.ceil((bufferedMime * 4) / 3) + 8192,
     )
     if (raw.id !== undefined && raw.id !== m.remote) throw new StaleMessage()
     if (raw.labelIds && !inView(m.findLabel ?? m.label ?? 'INBOX', raw.labelIds)) throw new StaleMessage()
     const data = typeof raw.raw === 'string' ? Buffer.from(raw.raw, 'base64url') : undefined
-    if (!data || !data.length || data.length > limit || data.includes(0)) return {}
+    if (data && data.length > bufferedMime) throw new TooLarge()
+    if (!data || !data.length || data.includes(0)) return {}
     if (
       raw.id &&
       raw.labelIds &&
       raw.internalDate &&
       Number.isFinite(new Date(Number(raw.internalDate)).getTime()) &&
       m.label !== 'DRAFT' &&
-      (raw.sizeEstimate ?? data.length) <= limit
+      (raw.sizeEstimate ?? data.length) <= bufferedMime
     ) {
       const cached = this.previews?.headers(raw.id)
       const payload =
@@ -407,12 +415,63 @@ export class Reader {
     }
     return { data }
   }
+  // Only an untruncated, ordinary WBXML response can use an unknown
+  // length. Gmail's sizeEstimate cannot be used as a multipart offset.
+  // Count first when the protocol requires an exact byte length. Gmail
+  // message IDs are immutable, and the second pass checks the count.
+  private async largeMime(m: Message, opt: Pref, estimate: number) {
+    if (this.budget.streams >= 4 || !this.budget.remaining) throw new TooLarge()
+    const path = endpoint(m) + '?format=raw'
+    const open = async (size?: number) => openField(await this.getToken(), path, 'raw', downloadLimit, size)
+    const available = Math.min(this.budget.remaining, opt.limit)
+    // A preview only needs enough data to tell whether Mail's limit
+    // was exceeded. Stop the Gmail stream as soon as we know.
+    if (available <= smallFile) {
+      const parts: Buffer[] = []
+      let read = 0
+      for await (const bytes of await open()) {
+        parts.push(bytes.subarray(0, available - read))
+        read += bytes.length
+        if (read > available) break
+      }
+      const truncated = read > available
+      const count = truncated && opt.allOrNone ? 0 : Math.min(read, available)
+      this.budget.remaining -= count
+      return B(
+        'Body',
+        B('Type', 4),
+        B('EstimatedDataSize', truncated ? Math.max(estimate, read) : read),
+        B('Truncated', truncated ? 1 : 0),
+        count ? { ...B('Data'), source: source(Buffer.concat(parts, count)) } : undefined,
+      )
+    }
+    const variable = !this.budget.exact && available === downloadLimit
+    let size = estimate
+    if (!variable) {
+      size = 0
+      for await (const bytes of await open()) size += bytes.length
+    }
+    const truncated = !variable && size > available
+    const count = variable ? downloadLimit : truncated && opt.allOrNone ? 0 : Math.min(size, available)
+    const data = count ? sliceSource(await open(variable ? undefined : size), 0, count, variable) : undefined
+    this.budget.remaining -= count
+    if (data) this.budget.streams++
+    return B(
+      'Body',
+      B('Type', 4),
+      B('EstimatedDataSize', size),
+      B('Truncated', truncated ? 1 : 0),
+      data ? { ...B('Data'), source: data } : undefined,
+    )
+  }
   async content(m: Message, opt: Pref, email: string, isAdd = false, schema?: Tag) {
     const includes = (page: number, name: string) =>
       !schema || schema.children.some((c) => c.page === page && c.name === name)
     const needsBody = includes(17, 'Body')
     const headersOnly = !needsBody && !includes(17, 'Attachments')
-    let mail: Mail | undefined, data: Buffer | undefined
+    let mail: Mail | undefined,
+      data: Buffer | undefined,
+      large = false
     // Search opens can skip format=full. Sync additions keep the original
     // size check, draft handling and Sent read-state behavior.
     const rawFirst = needsBody && opt.type === 4 && !isAdd && m.label !== 'DRAFT' && !!searchScope.getStore()
@@ -423,6 +482,7 @@ export class Reader {
         data = mime.data
       } catch (e) {
         if (!(e instanceof TooLarge)) throw e
+        large = true
       }
     }
     mail ??= headersOnly ? await this.headers(m) : await this.full(m)
@@ -462,14 +522,24 @@ export class Reader {
       ),
     )
     let body: Tag | undefined
-    if (needsBody && opt.type === 4 && mail.sizeEstimate <= limit) {
+    if (needsBody && opt.type === 4 && mail.sizeEstimate <= downloadLimit) {
       try {
-        if (!rawFirst) data = (await this.mime(m)).data
+        if (!rawFirst && mail.sizeEstimate <= bufferedMime) {
+          try {
+            data = (await this.mime(m)).data
+          } catch (e) {
+            if (!(e instanceof TooLarge)) throw e
+            large = true
+          }
+        }
+        if (!data && (large || mail.sizeEstimate > bufferedMime)) {
+          body = await this.largeMime(m, opt, mail.sizeEstimate)
+        }
         if (data) {
-          const count = Math.min(data.length, opt.limit, this.remaining)
+          const count = Math.min(data.length, opt.limit, this.budget.remaining)
 
           const n = count < data.length && opt.allOrNone ? 0 : count
-          this.remaining -= n
+          this.budget.remaining -= n
           body = B(
             'Body',
             B('Type', 4),
@@ -522,28 +592,37 @@ export class Reader {
     const p = extract((await this.full(m)).payload).files[index]
     if (!p?.body) return result(6)
     const { size, attachmentId, data } = p.body
-    if (size > limit || size > this.remaining) return result(11)
+    if (!Number.isSafeInteger(size) || size < 0 || size > this.budget.remaining) return result(11)
     const range = get(opt, 'Range')
     const [start, end] = range ? range.split('-').map(Number) : [0, size - 1]
     if (range && (!/^\d+-\d+$/.test(range) || start > end || start >= size)) return result(8)
     const stop = Math.min(end, size - 1)
-    let encoded = data
-    if (attachmentId) {
-      if (!/^[\w-]+$/.test(attachmentId)) return result(6)
-      encoded = (
-        await gmail<{ data: string }>(
-          await this.getToken(),
-          endpoint(m) + '/attachments/' + attachmentId + '?fields=data',
-          undefined,
-          Math.ceil((limit * 4) / 3) + 1024,
-        )
-      ).data
+    let stream: Source
+    if (attachmentId && !/^[\w-]+$/.test(attachmentId)) return result(6)
+    const path = endpoint(m) + '/attachments/' + attachmentId
+    if (attachmentId && size > smallFile) {
+      // Leave connections for Gmail metadata and the next response part.
+      if (this.budget.streams >= 4) return result(11)
+      const chunks = await openField(await this.getToken(), path, 'data', size, size)
+      stream = sliceSource(chunks, start, stop - start + 1)
+      this.budget.streams++
+    } else {
+      const encoded = attachmentId
+        ? (
+            await gmail<{ data: string }>(
+              await this.getToken(),
+              path + '?fields=data',
+              undefined,
+              Math.ceil((smallFile * 4) / 3) + 1024,
+            )
+          ).data
+        : data
+      if (typeof encoded !== 'string') return result(6)
+      const bytes = Buffer.from(encoded, 'base64url')
+      if (bytes.length !== size) return result(6)
+      stream = source(bytes.subarray(start, stop + 1))
     }
-    if (typeof encoded !== 'string') return result(6)
-    const bytes = Buffer.from(encoded, 'base64url')
-    if (bytes.length !== size) return result(6)
-    this.remaining -= size
-    const stream = source(bytes.subarray(start, stop + 1))
+    this.budget.remaining -= size
     return result(
       1,
       I(
@@ -567,6 +646,7 @@ export async function gmailSync(
   savePreview?: SavePreview,
   track?: TrackFetch,
   previews?: FindCache,
+  budget = transferBudget(),
 ) {
   const work: { m: Message; opt: Pref; node: Tag; isAdd: boolean }[] = []
   const root = sync(
@@ -591,7 +671,8 @@ export async function gmailSync(
     }
   }
   if (work.length > 4) return A('Sync', A('Status', 13))
-  const reader = new Reader(token, draftFields, savePreview, previews)
+  if (work.length > 1) budget.exact = true
+  const reader = new Reader(token, draftFields, savePreview, previews, budget)
   for (const job of work) {
     try {
       const render = () => reader.content(job.m, job.opt, s.mailbox!, job.isAdd)
@@ -615,7 +696,13 @@ export async function gmailItems(
 ) {
   const bins: Source[] | undefined = multi ? [] : undefined
   const items: Tag[] = []
-  const reader = new Reader(token, draftFields, savePreview, previews)
+  const reader = new Reader(
+    token,
+    draftFields,
+    savePreview,
+    previews,
+    transferBudget(multi || all(n, 'Fetch').length > 1),
+  )
   for (const op of all(n, 'Fetch').slice(0, 12)) {
     const ref = get(op, 'FileReference'),
       opt = sub(op, 'Options'),

@@ -1,13 +1,15 @@
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { get, sub, all, page, type Tag } from './codec.ts'
-import { ConnectionFailure, gmail, GmailHttpError, GmailNotFound } from './google.ts'
+import { ConnectionFailure, gmail, GmailHttpError, GmailNotFound, TooLarge } from './google.ts'
+import { openField, uploadLimit as max } from './transfer.ts'
+import { join, encodedLines, upload, type Payload } from './upload.ts'
 import { hash } from './credentials.ts'
 import { valid } from './folders.ts'
 import { planMatch, type Matching } from './draft-match.ts'
 import type { Message } from './mail.ts'
 export const C = page(21)
-const max = 6 * 1024 * 1024
+
 type Header = { name: string; line: string; value: string }
 type Mime = { headers: Header[]; body: Buffer }
 function check(ok: unknown): asserts ok {
@@ -39,9 +41,9 @@ function parseHeaders(top: string) {
     return { name: m[1].toLowerCase(), line, value: m[2].replace(/\r\n[ \t]+/g, ' ').trim() }
   })
 }
-function assemble(lines: string[], body: Buffer) {
-  const out = Buffer.concat([Buffer.from(lines.join('\r\n') + '\r\n\r\n'), body])
-  check(out.length <= max)
+function assemble(lines: string[], body: Buffer | Payload) {
+  const out = join(Buffer.from(lines.join('\r\n') + '\r\n\r\n'), body)
+  if (out.length > max) throw new TooLarge()
   return out
 }
 function own(value: string, email: string) {
@@ -53,6 +55,7 @@ export class SendFailure extends Error {
   constructor(
     reason:
       | 'Unsupported outgoing message'
+      | 'Outgoing message exceeds 35 MiB'
       | 'Sender does not match the connected Gmail account'
       | 'Missing recipient'
       | 'Blocked before Gmail · Cc present'
@@ -72,6 +75,7 @@ export class SendFailure extends Error {
 }
 
 function prepareSend(raw: Buffer, email: string) {
+  if (raw.length > max) throw new TooLarge()
   const m = split(raw)
   const from = m.headers.filter((h) => h.name === 'from')
   if (from.length > 1 || (from.length && !matchesMailbox(from[0].value, email)))
@@ -82,25 +86,33 @@ function prepareSend(raw: Buffer, email: string) {
   const recipients = m.headers.filter((h) => ['to', 'cc', 'bcc'].includes(h.name) && h.value)
   if (!recipients.length) throw new SendFailure('Missing recipient')
   const kept = m.headers.filter((h) => h.name !== 'from')
-  return assemble(['From: ' + email, ...kept.map((h) => h.line)], m.body)
+  const headers = [{ name: 'from', line: 'From: ' + email, value: email }, ...kept]
+  return {
+    headers,
+    body: m.body,
+    raw: assemble(
+      headers.map((h) => h.line),
+      m.body,
+    ),
+  }
 }
 function bytes(n: Tag) {
   check(!n.children.length && !(n.opaque && n.value))
   return n.opaque ?? Buffer.from(n.value)
 }
-function digest(raw: Buffer) {
-  return createHash('sha256').update(raw).digest('hex')
+function digest(raw: Payload) {
+  const fingerprint = createHash('sha256')
+  for (const bytes of raw.chunks()) fingerprint.update(bytes)
+  return fingerprint.digest('hex')
 }
-function b64Lines(raw: Buffer) {
-  return raw.toString('base64').replace(/.{1,76}/g, '$&\r\n')
-}
-function wrap(m: Mime, extra: string) {
+
+function wrap(m: Mime, extra: Payload) {
   const boundary = 'relay-' + crypto.randomUUID()
   const content = m.headers.filter((h) => h.name.startsWith('content-')).map((h) => h.line)
   const top = m.headers
     .filter((h) => !h.name.startsWith('content-') && h.name !== 'mime-version')
     .map((h) => h.line)
-  const body = Buffer.concat([
+  const body = join(
     Buffer.from(
       '--' +
         boundary +
@@ -109,45 +121,60 @@ function wrap(m: Mime, extra: string) {
         '\r\n\r\n',
     ),
     m.body,
-    Buffer.from('\r\n--' + boundary + '\r\n' + extra + '\r\n--' + boundary + '--\r\n'),
-  ])
+    Buffer.from('\r\n--' + boundary + '\r\n'),
+    extra,
+    Buffer.from('\r\n--' + boundary + '--\r\n'),
+  )
   return assemble(
     [...top, 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary="' + boundary + '"'],
     body,
   )
 }
-async function smart(token: string, cmd: Tag, original: Message, raw: Buffer) {
+// A forwarded EML expands again when encoded as a MIME attachment.
+// Keep its body in decoded blocks and parse only the header prefix.
+async function forwarded(token: string, path: string, available: number) {
+  const capacity = Math.floor((available * 3) / 4) + 65536
+  let prefix = Buffer.alloc(0)
+  let headers: Header[] | undefined
+  const body: Buffer[] = []
+  for await (const chunk of await openField(token, path + '?format=raw', 'raw', capacity)) {
+    if (headers) body.push(chunk)
+    else {
+      prefix = Buffer.concat([prefix, chunk])
+      if (boundary(prefix).end >= 0) {
+        const first = split(prefix)
+        headers = first.headers
+        body.push(first.body)
+      } else check(prefix.length <= 65539)
+    }
+  }
+  check(headers)
+  // A forwarded copy must not leak Bcc or private transport headers.
+  const eml = assemble(
+    headers
+      .filter(
+        (h) =>
+          ['from', 'to', 'cc', 'date', 'subject', 'message-id', 'mime-version'].includes(h.name) ||
+          h.name.startsWith('content-'),
+      )
+      .map((h) => h.line),
+    join(...body),
+  )
+  return join(
+    Buffer.from(
+      'Content-Type: application/octet-stream; name="forwarded.eml"\r\nContent-Disposition: attachment; filename="forwarded.eml"\r\nContent-Transfer-Encoding: base64\r\n\r\n',
+    ),
+    encodedLines(eml),
+  )
+}
+
+async function smart(token: string, cmd: Tag, original: Message, m: ReturnType<typeof prepareSend>) {
   check(original.remote && valid(original.remote))
   const path = 'messages/' + original.remote
   const replace = !!sub(cmd, 'ReplaceMime') && get(cmd, 'ReplaceMime') !== '0'
   if (cmd.name === 'SmartForward') {
-    if (replace) return { raw }
-    const source = await gmail<{ raw: string }>(
-      token,
-      path + '?format=raw&fields=raw',
-      undefined,
-      8 * 1024 * 1024 + 2048,
-    )
-    // A forwarded copy must not leak Bcc or private transport headers.
-    const originalMime = split(Buffer.from(source.raw, 'base64url'))
-    const eml = assemble(
-      originalMime.headers
-        .filter(
-          (h) =>
-            ['from', 'to', 'cc', 'date', 'subject', 'message-id', 'mime-version'].includes(h.name) ||
-            h.name.startsWith('content-'),
-        )
-        .map((h) => h.line),
-      originalMime.body,
-    )
-    check(eml.length > 0 && eml.length <= max)
-    return {
-      raw: wrap(
-        split(raw),
-        'Content-Type: application/octet-stream; name="forwarded.eml"\r\nContent-Disposition: attachment; filename="forwarded.eml"\r\nContent-Transfer-Encoding: base64\r\n\r\n' +
-          b64Lines(eml),
-      ),
-    }
+    if (replace) return { raw: m.raw }
+    return { raw: wrap(m, await forwarded(token, path, max - m.raw.length)) }
   }
   const meta = await gmail<{
     threadId: string
@@ -159,7 +186,6 @@ async function smart(token: string, cmd: Tag, original: Message, raw: Buffer) {
       '?format=metadata&metadataHeaders=Message-ID&metadataHeaders=References&fields=threadId,snippet,payload(headers)',
   )
   check(valid(meta.threadId))
-  const m = split(raw)
   const header = (name: string) =>
     meta.payload?.headers?.find((x) => x.name.toLowerCase() === name)?.value ?? ''
   const msg = header('message-id').match(/<[^<>\s]{1,400}>/)?.[0]
@@ -182,8 +208,12 @@ async function smart(token: string, cmd: Tag, original: Message, raw: Buffer) {
           )
         : wrap(
             m,
-            'Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n' +
-              b64Lines(Buffer.from('> ' + meta.snippet)),
+            join(
+              Buffer.from(
+                'Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n',
+              ),
+              encodedLines(join(Buffer.from('> ' + meta.snippet))),
+            ),
           ),
   }
 }
@@ -289,7 +319,7 @@ async function once(
 }
 export async function submit(ctx: Outbox, n: Tag, source: Message | undefined) {
   const id = get(n, 'ClientId')
-  let input: Buffer
+  let input: ReturnType<typeof prepareSend>
   try {
     const mime = sub(n, 'MIME')
     check(
@@ -305,6 +335,7 @@ export async function submit(ctx: Outbox, n: Tag, source: Message | undefined) {
     check(!sub(n, 'Forwardees'))
     input = prepareSend(bytes(mime), ctx.email)
   } catch (e) {
+    if (e instanceof TooLarge) throw new SendFailure('Outgoing message exceeds 35 MiB')
     if (e instanceof SendFailure) throw e
     throw new SendFailure('Unsupported outgoing message')
   }
@@ -315,20 +346,23 @@ export async function submit(ctx: Outbox, n: Tag, source: Message | undefined) {
     throw new SendFailure('Gmail authorization unavailable before sending')
   }
   let replayed = true
-  await once(ctx, 'send:' + id, digest(input), async () => {
+  await once(ctx, 'send:' + id, digest(input.raw), async () => {
     replayed = false
     let payload
     try {
-      payload = n.name === 'SendMail' ? { raw: input } : await smart(token, n, source!, input)
-    } catch {
+      payload = n.name === 'SendMail' ? { raw: input.raw } : await smart(token, n, source!, input)
+    } catch (e) {
+      if (e instanceof TooLarge) throw new SendFailure('Outgoing message exceeds 35 MiB')
       throw new SendFailure('Could not prepare the reply or forward')
     }
     check(ctx.active())
     try {
-      const result = await gmail<{ id: string }>(token, 'messages/send?fields=id', {
-        ...payload,
-        raw: payload.raw.toString('base64url'),
-      })
+      const result = await upload<{ id: string }>(
+        token,
+        'messages/send?fields=id',
+        payload.raw,
+        payload.threadId,
+      )
       check(valid(result.id))
     } catch (e) {
       if (e instanceof ConnectionFailure && e.status === 429)
@@ -352,7 +386,7 @@ export type DraftProblem =
   | 'Separate draft attachments unsupported'
   | 'Mixed MIME data'
   | 'Empty MIME data'
-  | 'Draft exceeds 6 MiB'
+  | 'Draft exceeds 35 MiB'
   | 'No MIME headers'
   | 'NUL byte in draft MIME'
   | 'Missing MIME header separator'
@@ -497,21 +531,42 @@ function matchScope(headers: Header[], info: DraftInfo, body: Buffer) {
   return { scope: hash(JSON.stringify([info.device, info.markers.apple, ...values])) }
 }
 
+// Some clients wrap the entire draft in base64. Round-trip each
+// aligned block so an invalid final quartet cannot produce a partial save.
+function unwrapDraft(raw: Buffer) {
+  const output = Buffer.alloc(Math.ceil((raw.length * 3) / 4))
+  let used = 0,
+    pending = ''
+  for (let i = 0; i < raw.length; i += 65536) {
+    const last = i + 65536 >= raw.length
+    pending += raw.toString('latin1', i, i + 65536)
+    const carry = !last && pending.endsWith('\r')
+    const text = (carry ? pending.slice(0, -1) : pending).replace(/\r?\n/g, '')
+    const take = last ? text.length : Math.max(0, Math.floor((text.length - 1) / 4) * 4)
+    const block = text.slice(0, take)
+    if (!last && block.includes('=')) throw new DraftFailure('No MIME headers')
+    const bytes = Buffer.from(block, 'base64')
+    if (bytes.toString('base64') !== block) throw new DraftFailure('No MIME headers')
+    output.set(bytes, used)
+    used += bytes.length
+    pending = text.slice(take) + (carry ? '\r' : '')
+  }
+  if (!used) throw new DraftFailure('No MIME headers')
+  return output.subarray(0, used)
+}
+
 function mimeDraft(data: Tag, email: string, info: DraftInfo) {
   const { notes } = info
   if (data.children.length || (data.opaque && data.value)) throw new DraftFailure('Mixed MIME data')
   let raw = bytes(data)
   if (!raw.length) throw new DraftFailure('Empty MIME data')
-  if (raw.length > max) throw new DraftFailure('Draft exceeds 6 MiB')
+  if (raw.length > max) throw new DraftFailure('Draft exceeds 35 MiB')
 
   // A complete message must have a header colon. Only unwrap a single,
   // canonical base64 envelope. Ordinary MIME transfer encodings, binary
   // attachment data and nested headers are never rewritten.
   if (!raw.includes(58)) {
-    const encoded = raw.toString('latin1').replace(/\r?\n/g, '')
-    const decoded = Buffer.from(encoded, 'base64')
-    if (!encoded || decoded.toString('base64') !== encoded) throw new DraftFailure('No MIME headers')
-    raw = decoded
+    raw = unwrapDraft(raw)
     notes.push('base64 wrapper')
   }
   if (raw.includes(0)) throw new DraftFailure('NUL byte in draft MIME')
@@ -569,7 +624,7 @@ function mimeDraft(data: Tag, email: string, info: DraftInfo) {
   try {
     return assemble(['From: ' + email, ...kept.map((h) => h.line)], body)
   } catch {
-    throw new DraftFailure('Draft exceeds 6 MiB')
+    throw new DraftFailure('Draft exceeds 35 MiB')
   }
 }
 
@@ -627,7 +682,7 @@ function textDraft(app: Tag, email: string, type: string, data: Tag) {
     'Content-Type: ' + (type === '2' ? 'text/html' : 'text/plain') + '; charset=utf-8',
     'Content-Transfer-Encoding: base64',
   )
-  return assemble(header, Buffer.from(b64Lines(bytes(data))))
+  return assemble(header, encodedLines(join(bytes(data))))
 }
 // A ClientId identifies an Add request, not a permanent draft. Older
 // receipts lack a key. Only a current, established folder cursor can
@@ -742,12 +797,10 @@ export async function saveDraft(
     }
     check(ctx.active())
     try {
-      const result = await gmail<{ id: string; message: { id: string } }>(
+      const result = await upload<{ id: string; message: { id: string } }>(
         token,
         path + '?fields=id,message(id)',
-        { message: { raw: raw.toString('base64url') } },
-        1024 * 1024,
-        target ? 'PUT' : undefined,
+        raw,
       )
       check(valid(result.id) && valid(result.message?.id))
       if (target) check(result.id === target.draft && result.message.id !== target.remote)

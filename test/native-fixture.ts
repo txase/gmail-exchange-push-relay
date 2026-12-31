@@ -1,5 +1,6 @@
 // Runs only as the test entry for native-google.mjs.
 
+export { TransferTest } from './transfer-fixture.ts'
 import { DurableObject } from 'cloudflare:workers'
 import { connect, exchange, watch, gmail } from '../src/google.ts'
 import { snapshot } from '../src/inbox.ts'
@@ -34,7 +35,11 @@ export class ReceiptTest extends DurableObject {
     for (let i = 0; i < 130; i++) kv.put(tail + i, expired)
     kv.put('other', expired)
     const send = (i: number) =>
-      submit(ctx, C('SendMail', C('ClientId', 'id-' + i), C('MIME', 'To: user@example.org\r\n\r\nTest')))
+      submit(
+        ctx,
+        C('SendMail', C('ClientId', 'id-' + i), C('MIME', 'To: user@example.org\r\n\r\nTest')),
+        undefined,
+      )
     for (let i = 0; i < 4; i++) await send(i)
     const before = count(tail)
     await send(4)
@@ -61,7 +66,10 @@ export class ReceiptTest extends DurableObject {
 }
 
 export default {
-  async fetch() {
+  async fetch(req: Request, env: { TRANSFER: DurableObjectNamespace }) {
+    if (new URL(req.url).pathname.startsWith('/large/')) {
+      return env.TRANSFER.getByName('one').fetch(req.url, { method: req.method, body: req.body })
+    }
     const client = { client: 'fixture', secret: 'test-only', project: 'relay-fixture', push: true }
     const a = await connect(client, 'synthetic/abc+def=', 'verifier')
     const token = await exchange(a.grant, a.grant)

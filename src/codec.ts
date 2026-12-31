@@ -3,7 +3,11 @@ import { tags } from './tags.ts'
 
 export const wbxml = 'application/vnd.ms-sync.wbxml'
 export const multipart = 'application/vnd.ms-sync.multipart'
-export type Source = { length: number; chunks: () => Generator<Buffer> }
+export type Source = {
+  length: number
+  unknownLength?: boolean
+  chunks: () => Generator<Buffer> | AsyncGenerator<Buffer>
+}
 export type Tag = {
   opaque?: Buffer
   source?: Source
@@ -63,7 +67,7 @@ function serialize(root: Tag) {
   return pieces
 }
 
-export function decode(input: Uint8Array): Tag {
+export function decode(input: Uint8Array, fieldBudget = Infinity): Tag {
   const data = Buffer.from(input.buffer, input.byteOffset, input.byteLength)
   let i = 0,
     current = 0,
@@ -100,7 +104,15 @@ export function decode(input: Uint8Array): Tag {
         if (data[i] === 3) {
           const end = data.indexOf(0, ++i)
           if (end < 0) invalid()
-          n.value += data.toString('utf8', i, end)
+          // Keep large inline MIME as a view, just like OPAQUE. Bound
+          // unrelated strings before decoding or expanding them.
+          if ((name === 'MIME' || name === 'Data') && end - i > 8192 && fieldBudget !== Infinity) {
+            if (n.opaque || n.value) invalid()
+            n.opaque = data.subarray(i, end)
+          } else {
+            if (n.opaque || (fieldBudget -= end - i) < 0) invalid()
+            n.value += data.toString('utf8', i, end)
+          }
           i = end + 1
         } else if (data[i] === 195) {
           i++
@@ -109,7 +121,10 @@ export function decode(input: Uint8Array): Tag {
           if (n.name === 'MIME' || n.name === 'Data') {
             if (n.opaque || n.value) invalid()
             n.opaque = data.subarray(i, i + len)
-          } else n.value += data.toString('base64', i, i + len)
+          } else {
+            if ((fieldBudget -= len) < 0) invalid()
+            n.value += data.toString('base64', i, i + len)
+          }
           i += len
         } else n.children.push(read(depth + 1))
       }
@@ -134,6 +149,8 @@ export function encode(root: Tag) {
 export function wire(root: Tag, attachments?: Source[]) {
   const pieces = serialize(root)
   if (!attachments && pieces.every(Buffer.isBuffer)) return Buffer.concat(pieces)
+  const variable = pieces.some((p) => 'chunks' in p && p.unknownLength)
+  if (variable && attachments) throw Error('Multipart needs exact lengths')
   // MS-ASCMD multipart directory, with the document at index zero.
   if (attachments) {
     const xmlLength = pieces.reduce((n, p) => n + p.length, 0)
@@ -149,7 +166,9 @@ export function wire(root: Tag, attachments?: Source[]) {
     pieces.push(...attachments)
   }
   const length = pieces.reduce((n, p) => n + p.length, 0)
-  const { readable, writable } = new FixedLengthStream(length)
+  const { readable, writable } = variable
+    ? new TransformStream<Uint8Array, Uint8Array>()
+    : new FixedLengthStream(length)
   const writer = writable.getWriter()
   async function pump() {
     try {
@@ -164,12 +183,12 @@ export function wire(root: Tag, attachments?: Source[]) {
           await writer.write(Buffer.concat(batch))
           batch = []
         }
-        for (const chunk of part.chunks()) await writer.write(chunk)
+        for await (const chunk of part.chunks()) await writer.write(chunk)
       }
       if (batch.length) await writer.write(Buffer.concat(batch))
       await writer.close()
     } catch {
-      await writer.abort().catch(() => {})
+      await writer.abort(new Error('Incomplete mail transfer')).catch(() => {})
     }
   }
   void pump()

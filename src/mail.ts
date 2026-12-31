@@ -1,3 +1,4 @@
+import { downloadLimit } from './transfer.ts'
 import { Buffer } from 'node:buffer'
 import { page, all, sub, get, type Tag } from './codec.ts'
 
@@ -101,7 +102,10 @@ export function prefs(opt: Tag | undefined): Pref {
   const pref = mime || list.find((p) => ['1', '2'].includes(get(p, 'Type')))
   return {
     type: mime ? 4 : get(pref, 'Type') === '2' ? 2 : 1,
-    limit: Math.max(0, Math.trunc(Number(get(pref, 'TruncationSize', mime ? '40000000' : '65536'))) || 0),
+    limit: Math.max(
+      0,
+      Math.trunc(Number(get(pref, 'TruncationSize', mime ? String(downloadLimit) : '65536'))) || 0,
+    ),
     allOrNone: get(pref, 'AllOrNone') === '1',
   }
 }
